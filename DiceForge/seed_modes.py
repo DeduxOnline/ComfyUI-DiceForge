@@ -251,7 +251,7 @@ SEED_MODE_TOOLTIP = ("How random sizes change from run to run.\n"
     "shuffle: like shuffle in a music player, the node remembers the sizes already used and picks from the rest with each new seed (increment or randomize); remembered in a file, so it continues after a restart. The same seed gives the same size again.\n"
     "balanced: a size just picked gets a low chance, and sizes not picked for a while get a higher one, so repeats are rare but possible. Remembered in a file. The same seed gives the same size again.\n"
     "sequential: the seed is the position in the list, so seeds 0, 1, 2... go through the sizes in order. Reproducible.")
-# Seed mode tooltip for a node picking one of a list of things (files for the random loaders).
+# Seed mode tooltip for a node picking one of a list of things (Random Image's pictures).
 def seed_mode_tooltip(things):
     return (f"How the pick changes from run to run.\n"
         f"random: every pick is independent, so the same one can come up again soon.\n"
@@ -275,32 +275,6 @@ def pick_label(labels, picker, seed):
     if picker is None:
         return labels[seed % len(labels)]
     return picker.pick([(1.0, label) for label in labels], 1, True)[0][0]
-# A value between low and high. random: uniform, as before seed modes existed. The other modes split the range into `parts` equal parts and pick a part
-# like a label (so the values spread over the whole range run after run), then a uniform value inside it; sequential takes the middle of each part in order.
-def pick_in_range(low, high, parts, picker, seed, name):
-    if isinstance(picker, RandomPicker):
-        return picker.rng.uniform(low, high)
-    labels = [f"{name} {part + 1}/{parts}" for part in range(parts)]
-    part = labels.index(pick_label(labels, picker, seed))
-    width = (high - low) / parts
-    if picker is None:
-        return low + width * (part + 0.5)
-    return picker.rng.uniform(low + width * part, low + width * (part + 1))
-# One of `count` positions (0 to count - 1). random: uniform; sequential: the seed is the position. The other modes treat each position as an option
-# up to INDEX_LIMIT positions, so every one comes once before any repeats; past that they take turns between INDEX_PARTS equal parts of the range
-# with a random position inside the part.
-INDEX_LIMIT = 1000
-INDEX_PARTS = 100
-def pick_index(count, picker, seed, name):
-    if isinstance(picker, RandomPicker):
-        return picker.rng.randrange(count)
-    if picker is None:
-        return seed % count
-    if count <= INDEX_LIMIT:
-        return int(pick_label([f"{name} #{index}" for index in range(count)], picker, seed).rpartition("#")[2])
-    labels = [f"{name} {part + 1}/{INDEX_PARTS}" for part in range(INDEX_PARTS)]
-    part = labels.index(pick_label(labels, picker, seed))
-    return picker.rng.randrange(part * count // INDEX_PARTS, (part + 1) * count // INDEX_PARTS)
 # Modes that remember earlier runs (in the memory file). Like every mode, they give the same result for the same seed, so ComfyUI's cache can stand
 # in for a run with the same seed and inputs.
 REMEMBERING_MODES = ("shuffle", "balanced", "mutate")

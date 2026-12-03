@@ -1,4 +1,4 @@
-// End-to-end in the browser, the prompts: autocomplete, syntax highlighting, the Wildcard Browser, Wildcards to Text, Wildcard Note, the Syntax guide,
+// End-to-end in the browser, the prompts: autocomplete, syntax highlighting, the Wildcard Browser, Wildcards to Text, the Syntax guide,
 // prompt styles, the tag autocomplete, the prompt preview and history, and Danbooru Tag Enhancer, in both node designs (Nodes 2.0 and
 // classic), against the real server. Each test builds its own graph.
 const fs = require("fs");
@@ -113,20 +113,13 @@ for (const vue of [true, false]) {
       await expect(field.locator("xpath=preceding-sibling::div[contains(concat(' ', @class, ' '), ' dfhl ')][1]")).toHaveCount(1);
     });
 
-    test("DiceForge's panels and the prompt highlight take the palette's colors, as the core widgets do, also after a switch", async ({ page }) => {
-      const [clip, stack] = await addNodes(page, [
+    test("the prompt highlight takes the palette's colors, as the core widgets do, also after a switch", async ({ page }) => {
+      const [clip] = await addNodes(page, [
         { type: "DiceForgeCLIPDualTextEncode", widgets: { positive: "a __color__ {red|blue}" } },
-        { type: "DiceForgeLoraStack", pos: [560, 60] },
       ]);
-      await page.evaluate((id) => {
-        const node = window.app.graph.getNodeById(id), data = node.widgets.find((widget) => widget.name === "loras");
-        data.value = JSON.stringify({ rows: [{ on: true, lora: "gone/a.safetensors", strength: 1 }], groups: {} });
-        return node.diceforgeStack.render();
-      }, stack);
       const field = await promptField(page, clip, "positive");
       const layer = field.locator("xpath=preceding-sibling::div[contains(concat(' ', @class, ' '), ' dfhl ')][1]");
       await expect(layer).toHaveCount(1);
-      const strength = page.locator(".dfls .row input[type=number]").first();
       // A core widget's background in this design: the Vue widgets' in Nodes 2.0, the palette's text fields' in classic.
       const token = vue ? "--component-node-widget-background" : "--comfy-input-bg";
       const resolved = () => page.evaluate((token) => {
@@ -150,14 +143,13 @@ for (const vue of [true, false]) {
           await page.evaluate((palette) => window.app.extensionManager.setting.set("Comfy.ColorPalette", palette), palette);
           const background = await resolved();
           seen.push(background);
-          await expect(strength).toHaveCSS("background-color", background);
           const own = await fieldBackground();
           await expect.poll(() => layer.evaluate((element) => getComputedStyle(element).backgroundColor)).toBe(own); // Taken again after the switch.
         }
       } finally {
         await page.evaluate(() => window.app.extensionManager.setting.set("Comfy.ColorPalette", "dark"));
       }
-      expect(seen[0]).not.toBe(seen[1]); // Light and dark differ: the panel didn't keep one color.
+      expect(seen[0]).not.toBe(seen[1]); // Light and dark differ: the palette did switch.
     });
 
     test("Wildcard Browser adds wildcards to the prompt and edits files", async ({ page }) => {
@@ -370,64 +362,6 @@ for (const vue of [true, false]) {
       }
     });
 
-    test("Wildcard Note: 💾 Save to WildCard adds its new lines to the picked file, replaces the file's lines, or makes a new file", async ({ page }) => {
-      const top = `note_${vue ? "vue" : "classic"}`, file = (...parts) => basePath("models", "wildcards", top, ...parts);
-      writeFile(`models/wildcards/${top}/colors.txt`, "# my colors\nred\nblue\n");
-      const answers = [`${top}/fresh`];
-      await answerQuestions(page, ({ prompt }) => (prompt ? answers.shift() : true));
-      const [id] = await addNodes(page, [{ type: "DiceForgeWildcardNote", pos: [300, 60], widgets: { text: "blue\n  green  \n\nyellow\ngreen" } }]);
-      const choices = () => page.evaluate((id) => window.app.graph.getNodeById(id).widgets.find((widget) => widget.name === "wildcard").options.values, id);
-      const text = (name) => (fs.existsSync(file(name)) ? fs.readFileSync(file(name), "utf8") : null);
-      const save = async () => {
-        if (vue) await nodeElement(page, id).getByRole("button", { name: /Save to WildCard/ }).click(); // The button in the node.
-        else await page.evaluate((id) => window.app.graph.getNodeById(id).widgets.find((widget) => widget.type === "button").callback(), id);
-      };
-      try {
-        await expect.poll(choices).toContain(`${top}/colors`);
-        expect((await choices())[0]).toBe("＋ New file…");
-        expect(await choices()).toContain("characters/alice/outfit"); // A yaml key too: saved into its yaml file.
-        await setWidget(page, id, "wildcard", `${top}/colors`);
-        await save(); // Added: the lines the file doesn't have yet, each once; its comment stays.
-        await expect.poll(() => text("colors.txt")).toBe("# my colors\nred\nblue\ngreen\nyellow\n");
-        await save(); // Nothing new: the file stays as it is.
-        await page.waitForTimeout(500);
-        expect(text("colors.txt")).toBe("# my colors\nred\nblue\ngreen\nyellow\n");
-        await setWidget(page, id, "mode", "replace file");
-        await save(); // Replaced, once confirmed.
-        await expect.poll(() => text("colors.txt")).toBe("blue\ngreen\nyellow\n");
-        await setWidget(page, id, "wildcard", "＋ New file…");
-        await setWidget(page, id, "mode", "add lines");
-        await save(); // A new file, named in the prompt.
-        await expect.poll(() => text("fresh.txt")).toBe("blue\ngreen\nyellow\n");
-        expect(answers).toEqual([]);
-        expect(await widgetValue(page, id, "wildcard")).toBe(`${top}/fresh`); // The next save goes to it,
-        await expect.poll(choices).toContain(`${top}/fresh`); // and the list has it.
-        await setWidget(page, id, "text", "  \n");
-        await save(); // An empty note writes nothing.
-        await page.waitForTimeout(500);
-        expect(text("fresh.txt")).toBe("blue\ngreen\nyellow\n");
-        // A note is not part of a run: the prompt sent to the server doesn't have it.
-        expect(await page.evaluate(async (id) => String(id) in (await window.app.graphToPrompt()).output, id)).toBe(false);
-      } finally {
-        fs.rmSync(file(), { recursive: true, force: true });
-      }
-    });
-
-    test("Wildcard Note has a description and DiceForge as its source (badge), and is deprecated for now (out of the node library)", async ({ page }) => {
-      const [id] = await addNodes(page, [{ type: "DiceForgeWildcardNote", pos: [300, 60] }]);
-      // ComfyUI's node definitions (the store its badges, node library and help read), as the frontend made them for each node.
-      const facts = await page.evaluate(() => {
-        const pinia = [...document.querySelectorAll("*")].find((element) => element.__vue_app__).__vue_app__.config.globalProperties.$pinia;
-        const defs = pinia._s.get("nodeDef").nodeDefsByName;
-        const fact = (def) => ({ source: def.nodeSource.displayText, module: def.python_module });
-        return { note: fact(defs.DiceForgeWildcardNote), other: fact(defs.DiceForgeRandomInt), description: defs.DiceForgeWildcardNote.description, deprecated: defs.DiceForgeWildcardNote.deprecated };
-      });
-      expect(facts.note).toEqual(facts.other);
-      expect(facts.description).toContain("Save to WildCard");
-      expect(facts.deprecated).toBe(true); // Hidden from the node library for now; saved workflows still have it.
-      if (vue) await expect(nodeElement(page, id)).toContainText(facts.other.source); // The source badge under the node.
-    });
-
     test("Wildcard Browser's Replace panel: Enter and Preview list the matches, ✕ closes it", async ({ page }) => {
       const top = `replace_${vue ? "vue" : "classic"}`;
       writeFile(`models/wildcards/${top}/look.txt`, "a zirconium gleam\nlight zirconium\n");
@@ -449,19 +383,6 @@ for (const vue of [true, false]) {
       } finally {
         fs.rmSync(basePath("models", "wildcards", top), { recursive: true, force: true });
       }
-    });
-
-    test("Wildcard Note's text has the prompt tools: __ suggests wildcards, and the node menu has the Wildcard Browser", async ({ page }) => {
-      const [id] = await addNodes(page, [{ type: "DiceForgeWildcardNote", pos: [300, 60] }]);
-      expect(await menuItems(page, id, "DiceForge.Wildcards")).toEqual(["Write", "Syntax guide", "Selection → new wildcard…", "Browse", "Wildcards", "Tags", "Set up", "Tag lists"]);
-      expect(await menuItems(page, id, "DiceForge.WildcardNote")).toEqual(["Refresh the file list"]);
-      const field = vue ? nodeElement(page, id).locator("textarea").first() : page.locator(`[data-e2e="${id}-text"]`);
-      if (!vue) await page.evaluate((id) => window.app.graph.getNodeById(id).widgets.find((widget) => widget.name === "text").inputEl.setAttribute("data-e2e", `${id}-text`), id);
-      await field.click();
-      await page.keyboard.type("__hair/st");
-      await expect(page.locator(".dfwc-pop")).toContainText("__hair/style__");
-      await page.keyboard.press("Enter");
-      await expect.poll(() => widgetValue(page, id, "text")).toBe("__hair/style__");
     });
 
     test("Wildcard Browser favorites: ☆ stars a file, ★ Favorites shows only them, the autocomplete puts them first", async ({ page }) => {

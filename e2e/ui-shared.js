@@ -3,9 +3,8 @@
 
 const { expect } = require("@playwright/test");
 
-const ALL_NODES = ["DiceForgeSDXLResolutionList", "DiceForgeResolutionSelector", "DiceForgeCLIPDualTextEncode", "DiceForgeWildcardsToText", "DiceForgeRandomInt", "DiceForgeRandomFloat",
-  "DiceForgeRandomLora", "DiceForgeRandomCheckpoint", "DiceForgeRandomDiffusionModel", "DiceForgeRandomImage", "DiceForgeGrid", "DiceForgeRandomSampler",
-  "DiceForgeRandomVAE", "DiceForgeLoadVAEDecodeSave", "DiceForgeVAEDecodeSave", "DiceForgeLoadDiffusionModelCLIP", "DiceForgeLoraStack", "DiceForgeXYPlot", "DiceForgeVariationSeed", "DiceForgeHiresUpscale", "DiceForgeDanbooruEnhancer", "DiceForgeWildcardNote"];
+const ALL_NODES = ["DiceForgeSDXLResolutionList", "DiceForgeResolutionSelector", "DiceForgeCLIPDualTextEncode", "DiceForgeWildcardsToText", "DiceForgeRandomImage",
+  "DiceForgeVariationSeed", "DiceForgeDanbooruEnhancer"];
 
 // A prompt field of CLIP Dual Text Encode, marked so a locator finds it in either design (Nodes 2.0: the node's textareas in order; classic: the
 // widget's own textarea).
@@ -41,9 +40,4 @@ async function wildcardMode(dialog, mode) {
   await expect(button).toHaveText(mode === "cards" ? "📄 Lines" : "🃏 Cards");
 }
 
-// An entry of a LoRA Stack row's ⋯ menu.
-async function rowMenu(page, panel, index, text) {
-  await panel.locator(".row").nth(index).locator("button.more").click();
-  await page.locator(".df-menu button", { hasText: text }).click();
-}
-module.exports = { ALL_NODES, promptField, lookUp, cardTitles, submenu, clickSubmenu, promptSubmenu, clickPromptSubmenu, wildcardMode, rowMenu };
+module.exports = { ALL_NODES, promptField, lookUp, cardTitles, submenu, clickSubmenu, promptSubmenu, clickPromptSubmenu, wildcardMode };

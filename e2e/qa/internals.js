@@ -22,7 +22,7 @@ const MARKERS = [
   ["node.showAdvanced", /showAdvanced/g, "the e2e tests and screenshots"],
   ["Nodes 2.0 setting", /Comfy\.VueNodes\.Enabled/g, "e2e/helpers.js (openComfy)"],
   ["getNodeMenuItems hook", /getNodeMenuItems/g, "the node menus of DiceForge"],
-  ["execution_cached event", /execution_cached/g, "dice_grid.js, prompt_preview.js"],
+  ["execution_cached event", /execution_cached/g, "prompt_preview.js"],
 ];
 
 function frontend() {

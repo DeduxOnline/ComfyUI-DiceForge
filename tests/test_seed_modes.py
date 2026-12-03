@@ -4,7 +4,7 @@ from collections import Counter
 import pytest
 from DiceForge import seed_modes
 from DiceForge.seed_modes import (BalancedPicker, DeckPicker, RandomPicker, SeedMemory, ShufflePicker, deck_cards, make_picker,
-                                  pick_in_range, pick_index, pick_label, stable_seed)
+                                  pick_label, stable_seed)
 
 OPTIONS = [(1.0, name) for name in "abcde"]
 
@@ -85,21 +85,6 @@ def test_make_picker_by_mode():
 def test_pick_label_sequential_is_the_seed_position():
     labels = ["a", "b", "c"]
     assert [pick_label(labels, None, seed) for seed in range(7)] == ["a", "b", "c", "a", "b", "c", "a"]
-
-
-def test_pick_in_range_stays_in_range_and_deck_covers_every_part():
-    for seed in range(200):
-        assert 2.0 <= pick_in_range(2.0, 5.0, 10, RandomPicker(random.Random(seed)), seed, "x") <= 5.0
-    parts = sorted(int((pick_in_range(0.0, 10.0, 10, DeckPicker(random.Random(seed), seed, {}), seed, "x"))) for seed in range(10))
-    assert parts == list(range(10))
-    assert [pick_in_range(0.0, 10.0, 5, None, seed, "x") for seed in range(5)] == [1.0, 3.0, 5.0, 7.0, 9.0]
-
-
-def test_pick_index_deck_and_sequential_cover_every_position():
-    assert sorted(pick_index(20, DeckPicker(random.Random(seed), seed, {}), seed, "x") for seed in range(20)) == list(range(20))
-    assert [pick_index(4, None, seed, "x") for seed in range(6)] == [0, 1, 2, 3, 0, 1]
-    big = seed_modes.INDEX_LIMIT * 10
-    assert all(0 <= pick_index(big, DeckPicker(random.Random(seed), seed, {}), seed, "x") < big for seed in range(50))
 
 
 @pytest.mark.parametrize("picker, key", [(ShufflePicker, deck_cards), (BalancedPicker, list)])

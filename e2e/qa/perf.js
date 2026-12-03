@@ -21,7 +21,7 @@ const COUNTS = Object.fromEntries(Object.entries({ wildcards: 3000, yamlKeys: 10
 // Budgets in milliseconds, for SCALE 1 on a CPU-only machine: over it is SLOW, over twice is TOO SLOW.
 const BUDGETS = {
   "GET wildcards list": 1500, "GET wildcards search": 1500, "POST wildcards replace (preview)": 3000, "GET model-browser loras": 3000,
-  "GET tags (autocomplete)": 300, "GET tags/browse": 1500, "GET object_info DiceForgeLoraStack": 1500,
+  "GET tags (autocomplete)": 300, "GET tags/browse": 1500, "GET object_info DiceForgeCLIPDualTextEncode": 1500,
   "Wildcard Browser: open": 3000, "Wildcard Browser: search": 1500, "LoRA Browser: open": 4000, "LoRA Browser: search": 1500,
   "Canvas: add nodes": 5000, "Canvas: save and load": 5000,
 };
@@ -77,7 +77,7 @@ async function routes() {
     "GET model-browser loras": await timed(() => get("/diceforge/model-browser?kind=loras")),
     "GET tags (autocomplete)": await timed((run) => get(`/diceforge/tags?q=perf_tag_${run}9&limit=12`)),
     "GET tags/browse": await timed(() => get("/diceforge/tags/browse?q=perf_tag_9")),
-    "GET object_info DiceForgeLoraStack": await timed(() => get("/object_info/DiceForgeLoraStack")),
+    "GET object_info DiceForgeCLIPDualTextEncode": await timed(() => get("/object_info/DiceForgeCLIPDualTextEncode")),
   };
 }
 

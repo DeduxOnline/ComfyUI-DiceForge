@@ -1,7 +1,5 @@
 Loads an image picked from a folder, like Load Image, with the DiceForge seed modes (deck, shuffle... go through every image before repeating one).
 
-![Random Image in deck mode feeding Dice Grid, after four runs](images/random_image_dice_grid.png)
-
 ## Inputs
 
 - `folder` (COMBO, default `(all)`): The folder in ComfyUI/input to pick the image from, subfolders included. (all): every image in input. Refresh the node definitions (R) after adding folders.

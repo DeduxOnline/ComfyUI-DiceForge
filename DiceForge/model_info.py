@@ -30,7 +30,7 @@ def read_info(kind, name):
             return clean_info(json.load(file))
     except (OSError, ValueError):
         return {}
-# Model info as the browser, the dialog and LoRA Stack read it, whatever the file holds (edited by hand, or damaged): user fields are text, Civitai's
+# Model info as the browser and the dialog read it, whatever the file holds (edited by hand, or damaged): user fields are text, Civitai's
 # trigger words a list of text and its images a list of objects. Damaged parts are left out; the rest is kept.
 def clean_info(info):
     if not isinstance(info, dict):
@@ -263,6 +263,15 @@ def model_list(kind):
             listings[folder] = set(os.listdir(folder))
         entries.append(browser_entry(kind, name, path, listings[folder]))
     return {"kind": kind, "files": entries}
+# The base model for the sampler presets and prompt styles: what Model info already knows about each file (nothing is hashed or asked here).
+def cached_base(kind, name):
+    path = model_path(kind, name) if kind in KINDS else None
+    if not path:
+        return None
+    info, stat = read_info(kind, name), os.stat(path)
+    if info.get("size") != stat.st_size or info.get("mtime") != stat.st_mtime:
+        return None
+    return (info.get("civitai") or {}).get("base_model")
 def register_routes():
     routes = get_routes()
     if routes is None: # Loaded outside the ComfyUI server (tests): no routes.
@@ -300,4 +309,11 @@ def register_routes():
         fields = {key: str(value)[:10000] for key, value in user.items() if key in USER_FIELDS}
         await in_thread(update_info, kind, name, lambda info: info.update(user=fields))
         return web.json_response({"saved": True})
+    @routes.post("/diceforge/model-bases")
+    async def model_bases(request):
+        items = (await json_body(request)).get("items")
+        items = items[:500] if isinstance(items, list) else []
+        found = await in_thread(lambda: [cached_base(item.get("kind"), item.get("file"))
+                                          if isinstance(item, dict) and isinstance(item.get("file"), str) else None for item in items])
+        return web.json_response({"bases": found})
 register_routes()

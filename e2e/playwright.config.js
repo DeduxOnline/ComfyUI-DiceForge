@@ -22,7 +22,7 @@ module.exports = defineConfig({
   webServer: Array.from({ length: WORKERS }, (_, slot) => ({
     command: "node server.js",
     env: { DICEFORGE_E2E_SLOT: String(slot) },
-    url: `http://127.0.0.1:${portOf(slot)}/object_info/DiceForgeLoraStack`, // Ready when DiceForge is loaded, not only when the server answers.
+    url: `http://127.0.0.1:${portOf(slot)}/object_info/DiceForgeCLIPDualTextEncode`, // Ready when DiceForge is loaded, not only when the server answers.
     timeout: 180_000,
     reuseExistingServer: false,
     stdout: "pipe",

@@ -1,4 +1,4 @@
-# Robustness: what the nodes and routes do with damaged or unusual files and requests. A damaged memory, grid, model info or preset file starts
+# Robustness: what the nodes and routes do with damaged or unusual files and requests. A damaged memory or model info file starts
 # over or is skipped (never a crash on every run); wildcard files in other encodings or deleted after indexing are clear errors; junk requests are
 # 4xx answers, never server errors; many threads at once don't break anything; picks are the same in every Python process; and the frontend's
 # wildcard autocomplete knows the same name characters as the server.
@@ -16,10 +16,8 @@ import pytest
 import torch
 from hypothesis import given, settings, strategies as st
 from DiceForge import clip_text_encode_pos_neg as prompts
-from DiceForge import dice_grid, lora_stack, model_info, seed_modes
+from DiceForge import model_info, seed_modes
 from DiceForge.clip_text_encode_pos_neg import CLIPTextEncodePositiveNegative as Node
-from DiceForge.dice_grid import DiceGrid, GridStore
-from DiceForge.lora_stack import LoraStack, known_triggers, row_triggers
 from DiceForge.seed_modes import BalancedPicker, ShufflePicker, deck_cards
 scaled = lambda count: max(1, count * settings.default.max_examples // 200) # Explicit budgets follow the profile (thorough: 15 times).
 
@@ -121,37 +119,13 @@ def test_memory_values_that_are_not_json_are_ignored():
     assert memory.get("shuffle", "k") is None
 
 
-# Dice Grid: a damaged manifest or missing cell images don't block the grid forever.
-@pytest.mark.parametrize("manifest", ["{oops", "[]", "5", "null", '{"cells": "x"}', '{"cells": [{"file": "missing.png", "label": "a", "row": ""}], "done": false, "next": 1}',
-                                      '{"cells": [5, null, {"label": "b"}], "next": "x"}', '{"done": true}'])
-def test_a_damaged_grid_manifest_starts_over_or_skips_the_damage(manifest):
-    store = GridStore("damaged-")
-    os.makedirs(store.folder, exist_ok=True)
-    with open(store.manifest, "w", encoding="utf-8") as file:
-        file.write(manifest)
-    grid, cells = DiceGrid.execute(torch.full((1, 16, 16, 3), 0.5), name="damaged", cell_width=32, save=False, label="new").result
-    assert cells >= 1 and grid.shape[-1] == 3
-    grid, cells2 = DiceGrid.execute(torch.full((1, 16, 16, 3), 0.5), name="damaged", cell_width=32, save=False, label="next").result
-    assert cells2 == cells + 1
-
-
-def test_a_damaged_cell_image_is_skipped():
-    DiceGrid.execute(torch.full((1, 16, 16, 3), 0.5), name="cellbroken", cell_width=32, save=False, label="a")
-    DiceGrid.execute(torch.full((1, 16, 16, 3), 0.5), name="cellbroken", cell_width=32, save=False, label="b")
-    store = GridStore("cellbroken-")
-    with open(os.path.join(store.folder, store.state["cells"][0]["file"]), "wb") as file:
-        file.write(b"not a png")
-    grid, cells = DiceGrid.execute(torch.full((1, 16, 16, 3), 0.5), name="cellbroken", cell_width=32, save=False, label="c").result
-    assert grid.shape[-1] == 3 and cells >= 2
-
-
-# Model info files written by hand or damaged: the browser, the trigger words and LoRA Stack keep working.
+# Model info files written by hand or damaged: the browser and its trigger words keep working.
 JUNK_INFO = [[], "x", 5, {"user": "x", "civitai": [1]}, {"user": {"trigger_words": ["a"]}, "civitai": {"trigger_words": "abc", "images": [None, 5, "x"]}},
              {"civitai": {"found": True, "images": "x", "model_name": 5}}, {"size": "big", "mtime": None, "user": None, "civitai": None}]
 
 
 @pytest.mark.parametrize("info", JUNK_INFO)
-def test_damaged_model_info_is_ignored_where_it_is_wrong(info, models, monkeypatch):
+def test_damaged_model_info_is_ignored_where_it_is_wrong(info, models):
     path = models("loras", "x.safetensors")
     stat = os.stat(path)
     if isinstance(info, dict) and "size" not in info:
@@ -163,51 +137,24 @@ def test_damaged_model_info_is_ignored_where_it_is_wrong(info, models, monkeypat
     entry = model_info.model_list("loras")["files"][0]
     assert entry["file"] == "x.safetensors" and all(isinstance(word, str) for word in entry["trigger_words"])
     json.dumps(entry)
-    user, civitai = known_triggers("x.safetensors")
-    assert all(isinstance(word, str) for word in user + civitai)
-    monkeypatch.setattr(lora_stack.comfy.sd, "load_lora_for_models", lambda model, clip, lora, sm, sc, lora_metadata=None: (model, clip))
-    monkeypatch.setattr(LoraStack, "load", classmethod(lambda cls, path: ({}, {})))
-    triggers = LoraStack.execute([], json.dumps({"rows": [{"lora": "x.safetensors"}]}), 0, "random", []).result[2]
-    assert isinstance(triggers, str)
-
-
-@pytest.mark.parametrize("words, expected", [(["a", " b ", ""], ["a", "b"]), ("a, b", ["a", "b"]), (None, []), (5, []), ([1, None, "c"], ["1", "c"])])
-def test_custom_trigger_words_of_any_shape(words, expected):
-    assert row_triggers({"lora": "x", "triggers": "custom", "trigger_words": words}) == expected
-
-
-def test_a_damaged_preset_is_skipped_in_the_list_and_refused_when_opened(api):
-    os.makedirs(lora_stack.PRESET_FOLDER, exist_ok=True)
-    for name, text in (("broken", "{oops"), ("notstack", "[1, 2]"), ("good", json.dumps({"stack": {"rows": [{"lora": "a"}]}}))):
-        with open(os.path.join(lora_stack.PRESET_FOLDER, name + ".json"), "w", encoding="utf-8") as file:
-            file.write(text)
-    try:
-        status, body = api("GET", "/diceforge/lora-presets")
-        assert status == 200 and [preset["name"] for preset in body["presets"]] == ["good"]
-        for name in ("broken", "notstack"):
-            status, body = api("GET", f"/diceforge/lora-presets/file?name={name}")
-            assert status == 400, (name, status, body)
-    finally:
-        shutil.rmtree(lora_stack.PRESET_FOLDER, ignore_errors=True)
 
 
 # Junk requests: every route answers 4xx (with a message) or 2xx, never a server error.
-ROUTES = [("POST", "/diceforge/wildcards/file"), ("POST", "/diceforge/lora-presets"), ("POST", "/diceforge/lora-triggers"), ("POST", "/diceforge/model-bases"),
+ROUTES = [("POST", "/diceforge/wildcards/file"), ("POST", "/diceforge/model-bases"),
           ("POST", "/diceforge/model-info"), ("GET", "/diceforge/model-info?kind=loras&file=nope"), ("GET", "/diceforge/model-info?kind=x&file=y"),
           ("GET", "/diceforge/model-browser?kind=nope"), ("GET", "/diceforge/model-preview?kind=loras&file=../../x"), ("GET", "/diceforge/wildcards/file?name=../x"), ("GET", "/diceforge/wildcards/picture?name=../x"), ("GET", "/diceforge/wildcards/picture"),
           ("GET", "/diceforge/wildcards/picture?name=nope"),
-          ("GET", "/diceforge/lora-presets/file?name=../x"), ("DELETE", "/diceforge/lora-presets?name=../x"), ("GET", "/diceforge/wildcards/file"),
+          ("GET", "/diceforge/wildcards/file"),
           ("POST", "/diceforge/wildcards/rename"), ("DELETE", "/diceforge/wildcards/file?name=../x"), ("DELETE", "/diceforge/wildcards/file"),
           ("DELETE", "/diceforge/wildcards/file?name=nope"), ("POST", "/diceforge/models/rename"), ("DELETE", "/diceforge/models/file?kind=loras&file=../x"),
           ("DELETE", "/diceforge/models/file"), ("POST", "/diceforge/civitai/download"), ("POST", "/diceforge/civitai/key"), ("GET", "/diceforge/civitai/key"),
           ("GET", "/diceforge/civitai/downloads"), ("DELETE", "/diceforge/civitai/downloads?id=x"),
           ("POST", "/diceforge/model-favorite"), ("POST", "/diceforge/wildcards/favorite"), ("POST", "/diceforge/sampler-presets"),
           ("GET", "/diceforge/sampler-presets"), ("DELETE", "/diceforge/sampler-presets?name=nope"), ("DELETE", "/diceforge/sampler-presets"),
-          ("POST", "/diceforge/xy-plot"), ("POST", "/diceforge/styles"), ("GET", "/diceforge/styles"), ("DELETE", "/diceforge/styles?name=nope"),
+          ("POST", "/diceforge/styles"), ("GET", "/diceforge/styles"), ("DELETE", "/diceforge/styles?name=nope"),
           ("GET", "/diceforge/tags?q=hair"), ("GET", "/diceforge/tags?limit=x"), ("GET", "/diceforge/tags/lists"), ("POST", "/diceforge/tags/download"),
           ("GET", "/diceforge/tags/browse?q=x&offset=-5&limit=99999"), ("POST", "/diceforge/tags/favorite"),
-          ("GET", "/diceforge/grid?node=1"), ("GET", "/diceforge/grid/image?node=1&file=00000.png"), ("POST", "/diceforge/grid/keep"), ("POST", "/diceforge/grid/save"),
-          ("GET", "/diceforge/civitai/search?kind=embeddings&query=%00&sort=Nope"), ("GET", "/diceforge/lora-presets"), ("GET", "/diceforge/wildcards"),
+          ("GET", "/diceforge/civitai/search?kind=embeddings&query=%00&sort=Nope"), ("GET", "/diceforge/wildcards"),
           ("POST", "/diceforge/wildcards/picture?name=nope"), ("POST", "/diceforge/wildcards/picture"), ("DELETE", "/diceforge/wildcards/picture?name=../x"),
           ("DELETE", "/diceforge/wildcards/picture"), ("POST", "/diceforge/wildcards/convert"),
           ("POST", "/diceforge/wildcards/import"), ("POST", "/diceforge/wildcards/import?folder=../x"), ("GET", "/diceforge/wildcards/search?q=re"),
@@ -234,7 +181,7 @@ def test_every_route_of_the_sources_is_tried():
     folder = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "DiceForge")
     found = {(method.upper(), path) for name in os.listdir(folder) if name.endswith(".py")
              for method, path in re.findall(r'@routes\.(get|post|delete)\("([^"]+)"\)', open(os.path.join(folder, name), encoding="utf-8").read())}
-    assert len(found) > 30
+    assert len(found) > 20
     assert found - {(method, path.split("?")[0]) for method, path in ROUTES} == set()
 
 
@@ -246,7 +193,6 @@ def test_junk_requests_never_cause_a_server_error(method, path, api, wildcards, 
         assert status < 500, (method, path, body, status, answer)
         if status >= 400:
             assert answer, (method, path, body) # A message saying what's wrong.
-    shutil.rmtree(lora_stack.PRESET_FOLDER, ignore_errors=True)
 
 
 KEYS = ["name", "stack", "rows", "text", "loras", "items", "kind", "file", "user", "overwrite", "lora", "groups", "to", "create", "favorite", "steps", "cfg", "sampler_name", "scheduler", "x_type", "x_values", "y_type", "y_values", "prompt", "negative_prompt", "list", "node", "file", "files", "kept", "tag"]
@@ -266,7 +212,6 @@ def test_generated_json_bodies_never_cause_a_server_error(body, route, api, wild
     models("loras", "x.safetensors")
     status, answer = api(route[0], route[1], data=json.dumps(body).encode())
     assert status < 500, (route, body, status, answer)
-    shutil.rmtree(lora_stack.PRESET_FOLDER, ignore_errors=True)
 
 
 
@@ -370,13 +315,8 @@ sys.argv = ["probe"]
 sys.path[:0] = [os.environ["DICEFORGE_TESTS"]]
 import conftest
 from DiceForge.clip_text_encode_pos_neg import CLIPTextEncodePositiveNegative as Node
-from DiceForge.lora_stack import group_pick, row_strength
-from DiceForge.random_float import RandomFloatSeedModes
-from DiceForge.random_int import RandomIntSeedModes
-from DiceForge.random_sampler import RandomSampler
 from DiceForge.resolution_selector_random_latent import ResolutionSelectorRandomLatent as Selector
 from DiceForge.sdxl_resolution_list_latent import SDXLResolutionListLatent as SDXL
-from DiceForge.seed_modes import make_picker
 import nodes
 nodes.EmptyLatentImage.generate = lambda self, w, h, batch_size=1: ({"samples": None},)
 results = []
@@ -386,11 +326,6 @@ for seed in (0, 1, 7, 123456789, 2 ** 63):
     for mode in ("random", "deck", "sequential"):
         results.append(SDXL.execute({"resolution": "Random", "size": "Any Listed"}, seed, None, 8, 1, mode).result[1:3])
         results.append(Selector.execute("Random Any", 1.3, seed, 16, 1, mode).result[1:3])
-        results.append(RandomIntSeedModes.execute(-1000, 10 ** 12, 3, seed, mode).result[0])
-        results.append(RandomFloatSeedModes.execute(-5.0, 5.0, 0.0, seed, mode, 10).result[0])
-        results.append(RandomSampler.execute("*", "*", seed, mode).result[2])
-        results.append(row_strength({"lora": "x", "random": True, "min": 0.2, "max": 1.4}, make_picker(mode, seed), seed))
-        results.append([row["lora"] for row in group_pick("A", [{"lora": f"r{i}"} for i in range(6)], {"min": 1, "max": 3}, make_picker(mode, seed), seed)])
 print(json.dumps(results))
 '''
 
@@ -447,12 +382,9 @@ def test_a_memory_file_replaced_while_open_is_reopened():
         assert connection.execute("SELECT COUNT(*) FROM memory").fetchone()[0] == 1
 
 
-@pytest.mark.parametrize("route, body", [("/diceforge/wildcards/file", {"name": "x" * 5000, "text": "y"}),
-                                         ("/diceforge/lora-presets", {"name": "x" * 5000, "stack": {"rows": []}})])
-def test_a_name_too_long_for_the_file_system_is_a_400(route, body, api, wildcards):
-    status, answer = api("POST", route, json=body)
+def test_a_name_too_long_for_the_file_system_is_a_400(api, wildcards):
+    status, answer = api("POST", "/diceforge/wildcards/file", json={"name": "x" * 5000, "text": "y"})
     assert status == 400 and "can't save" in answer
-    shutil.rmtree(lora_stack.PRESET_FOLDER, ignore_errors=True)
 
 
 def test_an_unknown_rescale_mode_is_a_clear_error():

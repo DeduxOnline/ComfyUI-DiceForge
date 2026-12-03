@@ -18,7 +18,6 @@ test.describe("ComfyUI as DiceForge uses it", () => {
         "app.refreshComboInNodes": app.refreshComboInNodes, "app.canvas.ds": app.canvas?.ds,
         "app.extensionManager.setting.get": app.extensionManager?.setting?.get, "app.extensionManager.setting.set": app.extensionManager?.setting?.set,
         "app.extensionManager.toast.add": app.extensionManager?.toast?.add,
-        "app.extensionManager.queueSettings.batchCount": typeof app.extensionManager?.queueSettings?.batchCount === "number", // xy_plot.js: Set Run to N cells.
         "api.fetchApi": api.fetchApi, "api.apiURL": api.apiURL, "api.addEventListener": api.addEventListener,
         "LiteGraph.createNode": window.LiteGraph?.createNode,
       };
@@ -31,7 +30,7 @@ test.describe("ComfyUI as DiceForge uses it", () => {
 
   test("a run is sent through api.queuePrompt, with the workflow its images get", async ({ page }) => {
     await openComfy(page, { vue: false });
-    await addNodes(page, [{ type: "DiceForgeRandomInt" }]);
+    await addNodes(page, [{ type: "DiceForgeResolutionSelector" }]);
     const sent = await page.evaluate(async () => { // Answered here, as by the server: nothing runs.
       const { api } = await import("/scripts/api.js");
       const queuePrompt = api.queuePrompt;
@@ -75,17 +74,17 @@ test.describe("ComfyUI as DiceForge uses it", () => {
         },
       });
     });
-    await addNodes(page, [{ type: "DiceForgeRandomInt" }]);
+    await addNodes(page, [{ type: "DiceForgeResolutionSelector" }]);
     await page.evaluate(async () => window.app.loadGraphData(window.app.graph.serialize()));
     const calls = await page.evaluate(() => window.contractCalls);
     expect(calls.nodeCreated, changed("nodeCreated", "every DiceForge extension")).toBeGreaterThan(1);
-    expect(calls.onConfigure, changed("a node's onConfigure on loading", "lora_stack.js and the previews")).toBeGreaterThan(0);
+    expect(calls.onConfigure, changed("a node's onConfigure on loading", "the previews")).toBeGreaterThan(0);
   });
 
   test("a run sends the events DiceForge listens to: execution_start, execution_cached, executed", async ({ page, request }) => {
     await openComfy(page, { vue: false });
-    const [value, preview] = await addNodes(page, [{ type: "DiceForgeRandomInt" }, { type: "PreviewAny", pos: [400, 40] }]);
-    await connect(page, value, 0, preview, 0);
+    const [value, preview] = await addNodes(page, [{ type: "DiceForgeResolutionSelector" }, { type: "PreviewAny", pos: [400, 40] }]);
+    await connect(page, value, 1, preview, 0);
     await page.evaluate(async () => {
       const { api } = await import("/scripts/api.js");
       window.contractEvents = [];
@@ -94,7 +93,7 @@ test.describe("ComfyUI as DiceForge uses it", () => {
     await queueFromPage(page, request);
     await page.waitForFunction(() => new Set(window.contractEvents).size === 3); // The three names, once each.
     expect(await page.evaluate(() => [...new Set(window.contractEvents)].sort((a, b) => a.localeCompare(b))),
-      changed("the names of the run events", "dice_grid.js, prompt_preview.js")).toEqual(["executed", "execution_cached", "execution_start"]);
+      changed("the names of the run events", "prompt_preview.js")).toEqual(["executed", "execution_cached", "execution_start"]);
   });
 });
 
@@ -103,7 +102,7 @@ for (const vue of [true, false]) {
     test.beforeEach(async ({ page }) => openComfy(page, { vue }));
 
     test("a node's class, data and DOM widgets", async ({ page }) => {
-      const [clip, spare] = await addNodes(page, [{ type: "DiceForgeCLIPDualTextEncode" }, { type: "DiceForgeRandomInt", pos: [600, 40] }]);
+      const [clip, spare] = await addNodes(page, [{ type: "DiceForgeCLIPDualTextEncode" }, { type: "DiceForgeResolutionSelector", pos: [600, 40] }]);
       const facts = await page.evaluate(([clip, spare]) => {
         const node = window.app.graph.getNodeById(clip), other = window.app.graph.getNodeById(spare);
         const plain = other.addDOMWidget("contract_probe", "contract_probe", document.createElement("div"), { serialize: false });

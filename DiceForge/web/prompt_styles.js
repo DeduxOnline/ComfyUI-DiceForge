@@ -1,6 +1,6 @@
 import { app } from "../../scripts/app.js";
 import { askConfirm, askText, background } from "./dom.js";
-import { modelSource, fetchBases, baseOf } from "./lora_stack.js";
+import { modelSource, fetchBases, baseOf } from "./model_bases.js";
 import { presetNameFor } from "./sampler_presets.js";
 import { addPromptMenuItems, setField, PROMPT_NODE_TYPE } from "./wildcards.js";
 import { showMenuAtPointer } from "./menu.js";

@@ -1,10 +1,10 @@
 // End-to-end in the browser, the models: Model info, the previews, the LoRA, Checkpoint and Diffusion Model Browsers (Civitai search and
-// downloads, moving, favorites, batch actions) and LoRA Stack, in both node designs (Nodes 2.0 and classic), against the real server.
+// downloads, moving, favorites, batch actions), in both node designs (Nodes 2.0 and classic), against the real server.
 // Each test builds its own graph.
 const fs = require("fs");
 const { test, expect, basePath, writeFile, openComfy, addNodes, connect, widgetValue, menuItems, clickMenu, answerQuestions } = require("./helpers");
 const { DOWNLOADS } = require("./fixtures");
-const { lookUp, cardTitles, rowMenu } = require("./ui-shared");
+const { lookUp, cardTitles } = require("./ui-shared");
 
 for (const vue of [true, false]) {
   test.describe(vue ? "Nodes 2.0" : "classic nodes", () => {
@@ -98,7 +98,7 @@ for (const vue of [true, false]) {
     });
 
     test("LoRA Browser picks LoRAs and looks them up on Civitai", async ({ page }) => {
-      const [loader, random] = await addNodes(page, [{ type: "LoraLoader" }, { type: "DiceForgeRandomLora", pos: [500, 40] }]);
+      const [loader] = await addNodes(page, [{ type: "LoraLoader" }]);
       await clickMenu(page, loader, "DiceForge.ModelBrowser", "LoRAs");
       await expect(page.locator(".dflb h2")).toHaveText("LoRA Browser");
       const flux = page.locator(".dflb .card", { hasText: "flux_film" });
@@ -109,10 +109,6 @@ for (const vue of [true, false]) {
       await page.locator(".dflb .card", { hasText: "ink" }).locator("button", { hasText: /^Use$/ }).click();
       await expect.poll(() => widgetValue(page, loader, "lora_name")).toMatch(/style[\\/]ink\.safetensors/);
       await page.keyboard.press("Escape");
-      await clickMenu(page, random, "DiceForge.ModelBrowser", "LoRAs");
-      await page.locator(".dflb .tree .row", { hasText: "style" }).locator("button", { hasText: "Use folder" }).click();
-      await expect.poll(() => widgetValue(page, random, "folder")).toBe("style");
-      await page.keyboard.press("Escape");
     });
 
     test("LoRA Browser folders open and close, and stay so", async ({ page }) => {
@@ -120,7 +116,7 @@ for (const vue of [true, false]) {
       for (const file of ["a/one", "a/deep/two", "b/three"]) writeFile(`models/loras/${top}/${file}.safetensors`, `${top} ${file}`);
       try {
         await page.evaluate(() => localStorage.removeItem("diceforge.browser.loras.open"));
-        const [loader, random] = await addNodes(page, [{ type: "LoraLoader" }, { type: "DiceForgeRandomLora", pos: [500, 40] }]);
+        const [loader] = await addNodes(page, [{ type: "LoraLoader" }]);
         await clickMenu(page, loader, "DiceForge.ModelBrowser", "LoRAs");
         const row = (path) => page.locator(`.dflb .tree .row[data-path="${path}"]`);
         await expect(row(top)).toBeVisible();
@@ -138,15 +134,6 @@ for (const vue of [true, false]) {
         await expect(row(`${top}/a/deep`)).toBeVisible();
         await page.locator(".dflb .tree button.close-all").click();
         await expect(row(`${top}/a`)).toHaveCount(0);
-        await page.keyboard.press("Escape");
-        await page.evaluate(([id, value]) => { // A Random LoRA set to a deep folder: the tree opens to it.
-          const widget = window.app.graph.getNodeById(id).widgets.find((entry) => entry.name === "folder");
-          widget.options.values.push(value);
-          widget.value = value;
-        }, [random, `${top}/a/deep`]);
-        await clickMenu(page, random, "DiceForge.ModelBrowser", "LoRAs");
-        await expect(row(`${top}/a/deep`).locator("button", { hasText: "In use" })).toBeVisible();
-        await page.locator(".dflb .tree button.close-all").click();
         await page.keyboard.press("Escape");
       } finally {
         fs.rmSync(basePath("models", "loras", top), { recursive: true, force: true });
@@ -347,107 +334,6 @@ for (const vue of [true, false]) {
       }
     });
 
-    test("LoRA Stack presets: + Add, ⬇ File, import and 🗑 work, Escape closes; trigger words: Enter adds your own, Default and None; the wheel steps a strength, a random range opens", async ({ page, request }) => {
-      for (const file of ["style/ink.safetensors", "style/pony_glow.safetensors"]) await lookUp(request, "loras", file);
-      const tag = vue ? "vue" : "classic", preset = `e2e stack ${tag}`, imported = `imported ${tag}`;
-      const [stack] = await addNodes(page, [{ type: "DiceForgeLoraStack" }]);
-      const panel = page.locator(".dfls").first();
-      const rows = (value) => page.evaluate(([id, value]) => { // The rows, as the node keeps them.
-        const node = window.app.graph.getNodeById(id), data = node.widgets.find((widget) => widget.name === "loras");
-        data.value = JSON.stringify({ rows: value });
-        return node.diceforgeStack.render();
-      }, [stack, value]);
-      const saved = () => page.evaluate((id) => JSON.parse(window.app.graph.getNodeById(id).widgets.find((widget) => widget.name === "loras").value), stack);
-      await rows([{ on: true, lora: "style/ink.safetensors", strength: 1 }, { on: true, lora: "style/pony_glow.safetensors", strength: 0.8, random: true, min: 0.6, max: 1 }]);
-      await expect(panel.locator(".row")).toHaveCount(2);
-      // Trigger words: Enter adds your own; Default and None set the mode.
-      await rowMenu(page, panel, 0, "Trigger words");
-      const box = page.locator(".dflt");
-      await box.locator("input[type=text]").fill("e2e word, second");
-      await box.locator("input[type=text]").press("Enter");
-      await expect.poll(async () => (await saved()).rows[0].triggers).toBe("custom");
-      expect((await saved()).rows[0].trigger_words).toEqual(["ink style", "lineart", "e2e word", "second"]); // Ink's own words (the default) and yours.
-      await box.locator("button", { hasText: "None" }).click();
-      await expect.poll(async () => (await saved()).rows[0].triggers).toBe("none");
-      await box.locator("button", { hasText: "Default" }).click();
-      await expect.poll(async () => (await saved()).rows[0].triggers).toBe("all");
-      await page.keyboard.press("Escape");
-      await expect(box).toHaveCount(0);
-      // The wheel over a strength steps it by 0.05.
-      const strength = panel.locator(".row").nth(0).locator("input[type=number]");
-      // A wheel over a strength field is the field's while the field has focus; without focus ComfyUI zooms the canvas instead.
-      await strength.focus();
-      await strength.hover();
-      await page.mouse.wheel(0, -100);
-      await expect(strength, "the field after the wheel").toHaveValue("1.05");
-      await expect.poll(async () => (await saved()).rows[0].strength, "the node saved after the wheel").toBeCloseTo(1.05, 5);
-      await page.mouse.wheel(0, -100); // Still focused: the next step, with no click.
-      await expect(strength, "the field after the second wheel").toHaveValue("1.10");
-      // A random strength's range opens under its row by a click, and closes by another.
-      const range = panel.locator(".row").nth(1).locator(".range");
-      await expect(panel.locator(".rand")).toHaveCount(0);
-      await range.click();
-      await expect(panel.locator(".rand input")).toHaveCount(2);
-      await range.click();
-      await expect(panel.locator(".rand")).toHaveCount(0);
-      // Presets: save this stack, then add it to the node, download it, import a file and delete it.
-      await answerQuestions(page, () => preset, 1);
-      await panel.locator("button", { hasText: "Save preset" }).click();
-      await expect(panel).toContainText("Saved the preset");
-      await panel.locator("button", { hasText: "Presets" }).click();
-      const list = page.locator(".dflp .item", { hasText: preset });
-      await list.locator("button", { hasText: "+ Add" }).click();
-      await expect(panel.locator(".row")).toHaveCount(4); // Its two rows come after the node's two.
-      await panel.locator("button", { hasText: "Presets" }).click();
-      const [download] = await Promise.all([page.waitForEvent("download"), page.locator(".dflp .item", { hasText: preset }).locator("button", { hasText: "⬇ File" }).click()]);
-      expect(download.suggestedFilename()).toBe(`${preset}.json`);
-      await page.locator(".dflp .item", { hasText: preset }).locator("button", { hasText: "Replace" }).click(); // Back to the saved rows, for the rest.
-      await panel.locator("button", { hasText: "Presets" }).click();
-      await page.locator(".dflp input[type=file]").setInputFiles({ name: `${imported}.json`, mimeType: "application/json",
-        buffer: Buffer.from(JSON.stringify({ type: "DiceForge LoRA Stack preset", version: 1, stack: { rows: [{ on: true, lora: "style/ink.safetensors", strength: 0.5 }] } })) });
-      await expect(page.locator(".dflp .status")).toHaveText(`Imported ${imported}.`);
-      await expect(page.locator(".dflp .item", { hasText: imported })).toHaveCount(1);
-      await answerQuestions(page, () => true, 1);
-      await page.locator(".dflp .item", { hasText: imported }).locator("button", { hasText: "🗑" }).click();
-      await expect(page.locator(".dflp .status")).toHaveText(`Deleted ${imported}.`);
-      await page.keyboard.press("Escape"); // Closes the presets, not the node.
-      await expect(page.locator(".dflp")).toHaveCount(0);
-    });
-
-    test("LoRA Stack adds several picked LoRAs at once", async ({ page }) => {
-      const [stack] = await addNodes(page, [{ type: "DiceForgeLoraStack" }]);
-      await page.locator(".dfls").first().locator("button.add").click();
-      await page.locator(".dflb select").first().selectOption("");
-      for (const name of ["ink", "detail"]) await page.locator(".dflb .card", { hasText: `${name}.safetensors` }).locator(".title").click({ modifiers: ["ControlOrMeta"] });
-      await page.locator(".dflb .batch .batch-add").click();
-      await expect(page.locator(".dflb .status")).toContainText("Added 2 LoRAs.");
-      await page.keyboard.press("Escape");
-      await expect(page.locator(".dfls").first().locator(".row .name")).toHaveText(["ink", "detail"]);
-    });
-
-    test("LoRA Stack: a LoRA file added while the page is open is no longer missing once the list is read again", async ({ page }) => {
-      test.setTimeout(90_000);
-      const top = `refresh_${vue ? "vue" : "classic"}`, file = `${top}/added.safetensors`;
-      const [stack] = await addNodes(page, [{ type: "DiceForgeLoraStack" }]);
-      // A row for a LoRA that is not on disk yet: the list is read now (it has the LoRAs the other tests put there), so the row is missing.
-      await page.evaluate(([id, lora]) => {
-        const node = window.app.graph.getNodeById(id), data = node.widgets.find((widget) => widget.name === "loras");
-        data.value = JSON.stringify({ ...JSON.parse(data.value || "{}"), rows: [{ on: true, lora, strength: 1 }] });
-        return node.diceforgeStack.render();
-      }, [stack, file]);
-      await expect(page.locator(".dfls").first().locator(".row.missing")).toHaveCount(1);
-      try {
-        writeFile(`models/loras/${file}`, `${top} added`);
-        // The LoRA folders are read again after 30 seconds (web/lora_stack.js). Nothing on the page shows that time passing, so the test waits it out.
-        await page.waitForTimeout(31_000);
-        await page.evaluate((id) => window.app.graph.getNodeById(id).diceforgeStack.render(), stack);
-        await expect(page.locator(".dfls").first().locator(".row.missing")).toHaveCount(0);
-        await expect(page.locator(".dfls").first().locator(".row .name")).toHaveText(["added"]);
-      } finally {
-        fs.rmSync(basePath("models", "loras", top), { recursive: true, force: true });
-      }
-    });
-
     test("LoRA Browser keeps its cards full size with many LoRAs", async ({ page }) => {
       const folder = `many_${vue ? "vue" : "classic"}`;
       for (let index = 0; index < 60; index++) writeFile(`models/loras/${folder}/lora_${String(index).padStart(2, "0")}.safetensors`, `${folder} ${index}`);
@@ -583,10 +469,10 @@ for (const vue of [true, false]) {
       await page.keyboard.press("Escape");
     });
 
-    test("Diffusion Model Browser puts a model in Load Diffusion Model and a folder in Random Diffusion Model", async ({ page }) => {
-      const [loader, random, both] = await addNodes(page, [{ type: "UNETLoader", widgets: { unet_name: "flux1-dev.safetensors" } }, { type: "DiceForgeRandomDiffusionModel", pos: [500, 40] }, { type: "DiceForgeLoadDiffusionModelCLIP", pos: [900, 40] }]);
-      for (const id of [loader, random]) expect(await menuItems(page, id, "DiceForge.ModelBrowser")).toEqual(["Browse diffusion models"]);
-      expect(await menuItems(page, both, "DiceForge.ModelBrowser")).toEqual(["Browse diffusion models", "Browse text encoders (clip_name1)", "Browse text encoders (clip_name2)"]);
+    test("Diffusion Model Browser puts a model in Load Diffusion Model", async ({ page }) => {
+      const [loader, both] = await addNodes(page, [{ type: "UNETLoader", widgets: { unet_name: "flux1-dev.safetensors" } }, { type: "DualCLIPLoader", pos: [500, 40] }]);
+      expect(await menuItems(page, loader, "DiceForge.ModelBrowser")).toEqual(["Browse diffusion models"]);
+      expect(await menuItems(page, both, "DiceForge.ModelBrowser")).toEqual(["Browse text encoders (clip_name1)", "Browse text encoders (clip_name2)"]);
       await clickMenu(page, loader, "DiceForge.ModelBrowser", "diffusion models");
       await expect(page.locator(".dflb h2")).toHaveText("Diffusion Model Browser");
       await page.locator(".dflb .card", { hasText: "flux1-schnell" }).locator("button", { hasText: /^Use$/ }).click();
@@ -596,15 +482,11 @@ for (const vue of [true, false]) {
       await expect(page.locator(".dfcv .hint")).toContainText("diffusion model alone"); // Civitai has them as Checkpoints.
       await page.keyboard.press("Escape");
       await page.keyboard.press("Escape");
-      await clickMenu(page, random, "DiceForge.ModelBrowser", "diffusion models");
-      await page.locator(".dflb .tree .row", { hasText: "flux" }).locator("button", { hasText: "Use folder" }).click();
-      await expect.poll(() => widgetValue(page, random, "folder")).toBe("flux");
-      await page.keyboard.press("Escape");
     });
 
     test("Model browsers find model lists in every form: a function, objects, or no list (Asset API); Text Encoder and VAE Browsers", async ({ page }) => {
       const [checkpoint, diffusion, asset, both, vae] = await addNodes(page, [{ type: "CheckpointLoaderSimple" }, { type: "UNETLoader", pos: [420, 40] },
-        { type: "UNETLoader", pos: [820, 40], widgets: { unet_name: "flux1-dev.safetensors" } }, { type: "DiceForgeLoadDiffusionModelCLIP", pos: [40, 420] }, { type: "VAELoader", pos: [500, 420] }]);
+        { type: "UNETLoader", pos: [820, 40], widgets: { unet_name: "flux1-dev.safetensors" } }, { type: "DualCLIPLoader", pos: [40, 420] }, { type: "VAELoader", pos: [500, 420] }]);
       await page.evaluate(([checkpoint, diffusion, asset]) => {
         const widget = (id, name) => window.app.graph.getNodeById(id).widgets.find((item) => item.name === name);
         const files = widget(checkpoint, "ckpt_name").options.values.slice();
@@ -731,90 +613,6 @@ for (const vue of [true, false]) {
       expect(mapped).toEqual([{ sampler_name: "dpmpp_2m", scheduler: "karras" }, { sampler_name: "dpmpp_2m", scheduler: "karras" },
         { sampler_name: "dpmpp_2m_sde", scheduler: "exponential" }, { sampler_name: "euler_ancestral", scheduler: null }, { width: 832, height: 1216, steps: 28, cfg: 5.5 }]);
       expect(latent).toBeTruthy();
-    });
-
-    test("LoRA Stack: rows, random strength, groups, trigger words, base check and presets", async ({ page, request }) => {
-      for (const file of ["style/ink.safetensors", "style/pony_glow.safetensors", "style/flux_film.safetensors"]) await lookUp(request, "loras", file);
-      await lookUp(request, "checkpoints", "illustrious_base.safetensors");
-      const [checkpoint, stack, other] = await addNodes(page, [
-        { type: "CheckpointLoaderSimple", widgets: { ckpt_name: "illustrious_base.safetensors" } },
-        { type: "DiceForgeLoraStack", pos: [460, 40] },
-        { type: "DiceForgeLoraStack", pos: [460, 560] },
-      ]);
-      await connect(page, checkpoint, 0, stack, "model");
-      const panel = page.locator(".dfls").first();
-      await expect(panel.locator(".model")).toContainText("Illustrious", { timeout: 20_000 });
-      // Adding from the browser, which starts on the LoRAs that fit the model.
-      await panel.locator("button.add").click();
-      await expect(page.locator(".dflb select").first()).toHaveValue(/fits/);
-      const fitting = await cardTitles(page);
-      expect(fitting.join()).not.toContain("Film");
-      expect(fitting).toEqual(expect.arrayContaining(["Ink - v2 [Illustrious]", "Glow - v1 [⚠️ Pony]", "detail"]));
-      await page.locator(".dflb select").first().selectOption("");
-      for (const name of ["Ink", "Glow", "Film"]) await page.locator(".dflb .card", { hasText: name }).locator("button", { hasText: "+ Add" }).click();
-      await page.keyboard.press("Escape");
-      await expect(panel.locator(".row .name")).toHaveText(["ink", "pony_glow", "flux_film"]);
-      await expect(panel.locator(".row").nth(0)).not.toHaveClass(/warn|bad/);
-      await expect(panel.locator(".row").nth(1)).toHaveClass(/warn/);
-      await expect(panel.locator(".row").nth(2)).toHaveClass(/bad/);
-      // Random strength, a group, trigger words: from the rows' ⋯ menus.
-      await rowMenu(page, panel, 0, "Random strength: on");
-      await expect(panel.locator(".row").nth(0).locator(".range")).toHaveText("🎲 0.60–1.00");
-      await expect(panel.locator(".rand input")).toHaveCount(2); // Its two values open under the row.
-      await rowMenu(page, panel, 1, "Group A");
-      await rowMenu(page, panel, 2, "Group A");
-      await expect(panel.locator(".ghead")).toContainText("Group A · use");
-      await expect(panel.locator(".ghead")).toContainText("of 2, taking turns");
-      await expect(panel.locator(".row .badge")).toHaveText(["A", "A"]);
-      await rowMenu(page, panel, 0, "Trigger words");
-      await page.locator(".dflt label", { hasText: "lineart" }).locator("input").uncheck();
-      await page.keyboard.press("Escape");
-      await panel.locator(".row").nth(0).locator("button.more").click();
-      await expect(page.locator(".df-menu button", { hasText: "Trigger words" })).toHaveText("🏷 Trigger words: 1 picked…");
-      await page.keyboard.press("Escape"); // Closes the menu.
-      await expect(page.locator(".df-menu")).toHaveCount(0);
-      const rows = JSON.parse(await widgetValue(page, stack, "loras")).rows;
-      expect(rows.map((row) => [row.lora.replace(/\\/g, "/"), !!row.random, row.group ?? ""])).toEqual([["style/ink.safetensors", true, ""], ["style/pony_glow.safetensors", false, "A"], ["style/flux_film.safetensors", false, "A"]]);
-      expect(rows[0]).toMatchObject({ triggers: "custom", trigger_words: ["ink style"] });
-      await panel.locator(".row").nth(2).locator("input.switch").uncheck(); // An off row steps back.
-      await expect(panel.locator(".row").nth(2)).toHaveClass(/off/);
-      await expect(panel.locator(".ghead")).toContainText("of 1"); // Off rows don't take part in their group.
-      // Presets: save from this stack, apply in the other one.
-      await answerQuestions(page, () => `e2e preset ${vue ? "vue" : "classic"}`, 1);
-      await panel.locator("button", { hasText: "Save preset" }).click();
-      await expect(panel).toContainText("Saved the preset");
-      await page.locator(".dfls").nth(1).locator("button", { hasText: "Presets" }).click();
-      await page.locator(".dflp .item", { hasText: `e2e preset ${vue ? "vue" : "classic"}` }).locator("button", { hasText: "Replace" }).click();
-      await expect(page.locator(".dfls").nth(1).locator(".row .name")).toHaveText(["ink", "pony_glow", "flux_film"]);
-      expect(JSON.parse(await widgetValue(page, other, "loras")).rows[0].trigger_words).toEqual(["ink style"]);
-      // The rows come back with a saved workflow.
-      const workflow = await page.evaluate(() => window.app.graph.serialize());
-      await page.evaluate(async (workflow) => { window.app.graph.clear(); await window.app.loadGraphData(workflow); }, workflow);
-      await expect(page.locator(".dfls").first().locator(".row .name")).toHaveText(["ink", "pony_glow", "flux_film"]);
-      // A row whose file is gone says so.
-      await page.evaluate((id) => {
-        const node = window.app.graph.getNodeById(id), data = node.widgets.find((widget) => widget.name === "loras");
-        data.value = JSON.stringify({ ...JSON.parse(data.value), rows: [{ on: true, lora: "gone/old_character.safetensors", strength: 1 }] });
-        return node.diceforgeStack.render();
-      }, other);
-      await expect(page.locator(".dfls").nth(1).locator(".row.missing .why")).toHaveText("Not in the loras folders");
-      // A group's rows stay together under its header, however they came apart (here a workflow edited by hand), and ✓ on a row's own
-      // group moves nothing.
-      await page.evaluate((id) => {
-        const node = window.app.graph.getNodeById(id), data = node.widgets.find((widget) => widget.name === "loras");
-        data.value = JSON.stringify({ ...JSON.parse(data.value), rows: ["a1", "x", "a2"].map((name) => ({ on: true, lora: `gone/${name}.safetensors`, strength: 1, group: name === "x" ? "" : "A" })) });
-        return node.diceforgeStack.render();
-      }, other);
-      const otherPanel = page.locator(".dfls").nth(1);
-      await expect(otherPanel.locator(".row .name")).toHaveText(["a1", "a2", "x"]);
-      await rowMenu(page, otherPanel, 0, "✓ Group A");
-      await expect(otherPanel.locator(".row .name")).toHaveText(["a1", "a2", "x"]);
-      await rowMenu(page, otherPanel, 2, "Group A"); // x joins the group, after its rows.
-      await expect(otherPanel.locator(".ghead")).toContainText("of 3");
-      await rowMenu(page, otherPanel, 0, "Group B"); // a1 leaves it: the group's rows close up behind it.
-      await expect(otherPanel.locator(".row .name")).toHaveText(["a1", "a2", "x"]);
-      await expect(otherPanel.locator(".row .badge")).toHaveText(["B", "A", "A"]);
-      await expect(otherPanel.locator(".ghead")).toHaveCount(2);
     });
   });
 }

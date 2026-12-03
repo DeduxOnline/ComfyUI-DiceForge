@@ -1,4 +1,4 @@
-// End-to-end in the browser, the nodes: adding every DiceForge node, the resolution previews, Dice Grid, XY Plot, KSampler presets,
+// End-to-end in the browser, the nodes: adding every DiceForge node, the resolution previews, KSampler presets,
 // Random Image and node heights, in both node designs (Nodes 2.0 and classic), against the real server. Each test builds its own graph.
 const fs = require("fs");
 const { test, expect, basePath, openComfy, drawn, addNodes, connect, widgetValue, setWidget, menuItems, clickMenu, queueFromPage, nodeElement, answerQuestions } = require("./helpers");
@@ -54,93 +54,6 @@ for (const vue of [true, false]) {
       const [id] = await addNodes(page, [{ type: "DiceForgeResolutionSelector", widgets: { aspect_ratio: "16:9 (Widescreen)" } }]);
       await expect.poll(() => widgetValue(page, id, "preview_ratio")).toBe("1368:768");
       if (vue) await expect(nodeElement(page, id)).toContainText("1368 × 768");
-    });
-
-    test("Dice Grid's cells panel: star the best cells, save them at full size with their workflow, open a cell's run", async ({ page, request }) => {
-      const [image, grid] = await addNodes(page, [
-        { type: "EmptyImage", widgets: { width: 96, height: 64 } },
-        { type: "DiceForgeGrid", pos: [460, 40], widgets: { count: 0, cell_width: 64, save: false, name: `cells-${vue}` } },
-      ]);
-      await connect(page, image, 0, grid, "image");
-      // Pure colors: the Nodes 2.0 color picker (frontend 1.55) rounds others on their way through it (4000000 becomes 3999744).
-      for (const color of [0x000000, 0xff0000, 0x0000ff]) {
-        await setWidget(page, image, "color", color);
-        await queueFromPage(page, request);
-      }
-      const panel = page.locator(".dfdg").first();
-      await expect(panel.locator(".cell")).toHaveCount(3);
-      await expect(panel.locator("button.save")).toBeDisabled();
-      await panel.locator(".cell").nth(1).click();
-      await expect(panel.locator(".cell.kept")).toHaveCount(1);
-      await expect(panel.locator(".title")).toHaveText("3 cells · 1 kept");
-      await panel.locator("button.save").click();
-      await expect(panel.locator(".status")).toContainText("Saved 1 in output: DiceForge/kept/kept_");
-      const kept = fs.readdirSync(basePath("output", "DiceForge", "kept"));
-      expect(kept.length).toBeGreaterThan(0);
-      const saved = fs.readFileSync(basePath("output", "DiceForge", "kept", kept.sort().at(-1)));
-      expect(saved.includes(Buffer.from("workflow"))).toBe(true); // The run's workflow is in the PNG.
-      // ↺ opens that run's workflow, as dropping its image would: the run's two nodes, with that run's color.
-      await answerQuestions(page, undefined, 1);
-      await panel.locator(".cell").nth(1).locator("button.open").click();
-      // The graph already has these two nodes: wait for the opened run's color (the graph before it had the last run's, 0x0000ff).
-      const color = () => page.evaluate(() => window.app.graph.nodes.find((node) => node.comfyClass === "EmptyImage")?.widgets.find((widget) => widget.name === "color").value);
-      await expect.poll(color).toBe(0xff0000);
-      expect(await page.evaluate(() => window.app.graph.nodes.map((node) => node.comfyClass).sort().join())).toBe("DiceForgeGrid,EmptyImage");
-    });
-
-    test("XY Plot keeps one row about the plot, and Run with the batch count from its menu makes every cell into Dice Grid", async ({ page, request }) => {
-      const [xy, image, grid] = await addNodes(page, [
-        { type: "DiceForgeXYPlot", widgets: { x_type: "steps", x_values: "10, 20", y_type: "scheduler", y_values: "normal, karras", seed: 123 } },
-        { type: "EmptyImage", pos: [460, 40], widgets: { width: 64, height: 64 } },
-        { type: "DiceForgeGrid", pos: [860, 40], widgets: { count: 4, cell_width: 64, name: `xy-ui-${vue}`, filename_prefix: `e2e/xyui${vue ? "v" : "c"}` } },
-      ]);
-      await connect(page, image, 0, grid, "image");
-      await connect(page, xy, 8, grid, "label");
-      await connect(page, xy, 9, grid, "row_label");
-      const row = page.locator(".dfxy").first();
-      const extension = "DiceForge.XYPlot";
-      await expect(row).toHaveText("2 × 2 = 4 cells · next: 10 steps, normal");
-      await setWidget(page, xy, "index", 3);
-      await expect(row).toHaveText("2 × 2 = 4 cells · next: 20 steps, karras");
-      await setWidget(page, xy, "x_values", "10, x");
-      await expect(row.locator(".error")).toContainText("not a number");
-      await expect.poll(() => menuItems(page, xy, extension)).toEqual(["Show the plot plan…"]); // Nothing to run.
-      await setWidget(page, xy, "x_values", "10, 20");
-      await expect(row).toHaveText("2 × 2 = 4 cells · next: 20 steps, karras");
-      expect(await menuItems(page, xy, extension)).toEqual(["Set Run to 4 cells, from index 0", "Show the plot plan…"]);
-      await clickMenu(page, xy, extension, "Set Run");
-      expect(await widgetValue(page, xy, "index")).toBe(0);
-      expect(await widgetValue(page, xy, "control_after_generate")).toBe("increment");
-      expect(await page.evaluate(() => window.app.extensionManager.queueSettings.batchCount)).toBe(4);
-      try {
-        await page.evaluate(() => window.app.queuePrompt(0, window.app.extensionManager.queueSettings.batchCount)); // As the Run button does.
-      } finally {
-        await page.evaluate(() => { window.app.extensionManager.queueSettings.batchCount = 1; });
-      }
-      expect(await widgetValue(page, xy, "index")).toBe(4); // Counted up after each run: the next one is the first cell again.
-      await expect(row).toHaveText("2 × 2 = 4 cells · next: 10 steps, normal");
-      expect(await widgetValue(page, xy, "seed")).toBe(123); // The same seed for every cell: XY Plot's seed has no control after generate.
-      const folder = basePath("output", "e2e");
-      await expect.poll(() => fs.existsSync(folder) && fs.readdirSync(folder).some((name) => name.startsWith(`xyui${vue ? "v" : "c"}_`)), { timeout: 60_000 }).toBe(true);
-      const queue = async () => { const body = await (await request.get("/queue")).json(); return body.queue_running.length + body.queue_pending.length; };
-      await expect.poll(queue, { timeout: 60_000 }).toBe(0);
-      await clickMenu(page, xy, extension, "plot plan");
-      const plan = page.locator(".dfxyp");
-      await expect(plan.locator("th")).toHaveText(["scheduler \\ steps", "10 steps", "20 steps", "normal", "karras"]);
-      await expect(plan.locator("td.next")).toHaveText("0");
-      await page.keyboard.press("Escape");
-      await expect(plan).toHaveCount(0);
-      try { // Widget control mode before: which cell comes next can't be told, so neither the row nor the plan names one.
-        await page.evaluate(() => window.app.extensionManager.setting.set("Comfy.WidgetControlMode", "before"));
-        await expect(row).toHaveText("2 × 2 = 4 cells · set Widget control mode to after to see the next cell");
-        await clickMenu(page, xy, extension, "plot plan");
-        await expect(plan.locator("th")).toHaveCount(5);
-        await expect(plan.locator("td.next")).toHaveCount(0);
-        await page.keyboard.press("Escape");
-      } finally {
-        await page.evaluate(() => window.app.extensionManager.setting.set("Comfy.WidgetControlMode", "after"));
-      }
-      await expect(row).toHaveText("2 × 2 = 4 cells · next: 10 steps, normal");
     });
 
     test("KSampler presets: the right-click submenu, Auto from the checkpoint's base model, saving and deleting your own", async ({ page, request }) => {
@@ -239,7 +152,7 @@ for (const vue of [true, false]) {
     });
 
     test("a node saved taller than it shows keeps its height, in both designs: nothing fits it", async ({ page }) => {
-      const [plain, sampler, image, clip] = await addNodes(page, [{ type: "DiceForgeRandomInt" }, { type: "DiceForgeRandomSampler", pos: [400, 40] },
+      const [plain, sampler, image, clip] = await addNodes(page, [{ type: "DiceForgeResolutionSelector" }, { type: "DiceForgeSDXLResolutionList", pos: [400, 40] },
         { type: "DiceForgeRandomImage", pos: [800, 40] }, { type: "DiceForgeCLIPDualTextEncode", pos: [1200, 40] }]);
       const workflow = await page.evaluate(() => window.app.graph.serialize());
       for (const node of workflow.nodes) node.size = [node.size[0], 900]; // As a workflow saved taller than what the node shows.
@@ -249,7 +162,7 @@ for (const vue of [true, false]) {
     });
 
     test("a node the user made taller keeps its height, also after a reload", async ({ page }) => {
-      const [plain, image] = await addNodes(page, [{ type: "DiceForgeRandomInt" }, { type: "DiceForgeRandomImage", pos: [400, 40] }]);
+      const [plain, image] = await addNodes(page, [{ type: "DiceForgeResolutionSelector" }, { type: "DiceForgeRandomImage", pos: [400, 40] }]);
       const stored = (id) => page.evaluate((id) => window.app.graph.getNodeById(id).size[1], id);
       await page.evaluate((ids) => { // As a drag of the corner: the frontend sets the size.
         for (const id of ids) { const node = window.app.graph.getNodeById(id); node.setSize([node.size[0], 700]); }
@@ -263,34 +176,26 @@ for (const vue of [true, false]) {
       if (vue) await expect.poll(async () => (await nodeElement(page, plain).boundingBox()).height).toBeGreaterThan(500); // Drawn that tall too.
     });
 
-    test("bypassed, the model nodes pass the model and the CLIP on: LoRA Stack, Random LoRA, Variation Seed", async ({ page }) => {
-      const [checkpoint, stack, lora, variation, sampler, encode] = await addNodes(page, [
+    test("bypassed, Variation Seed passes the model on", async ({ page }) => {
+      const [checkpoint, variation, sampler] = await addNodes(page, [
         { type: "CheckpointLoaderSimple" },
-        { type: "DiceForgeLoraStack", pos: [420, 40] },
-        { type: "DiceForgeRandomLora", pos: [820, 40] },
-        { type: "DiceForgeVariationSeed", pos: [1220, 40] },
-        { type: "KSampler", pos: [1620, 40] },
-        { type: "CLIPTextEncode", pos: [1220, 520] },
+        { type: "DiceForgeVariationSeed", pos: [420, 40] },
+        { type: "KSampler", pos: [820, 40] },
       ]);
       const inputs = (bypass) => page.evaluate(async ([ids, bypass]) => {
         const node = (id) => window.app.graph.getNodeById(id);
-        const link = (from, slot, to, input) => node(from).connect(slot, node(to), node(to).findInputSlot(input));
+        const [checkpoint, variation, sampler] = ids;
+        const link = (from, to) => node(from).connect(0, node(to), node(to).findInputSlot("model"));
         if (!bypass) { // Linked once, by input name: widget inputs have slots too.
-          const [checkpoint, stack, lora, variation, sampler, encode] = ids;
-          link(checkpoint, 0, stack, "model");
-          link(checkpoint, 1, stack, "clip");
-          link(stack, 0, lora, "model");
-          link(stack, 1, lora, "clip");
-          link(lora, 0, variation, "model");
-          link(variation, 0, sampler, "model");
-          link(lora, 1, encode, "clip");
+          link(checkpoint, variation);
+          link(variation, sampler);
         }
-        for (const id of ids.slice(1, 4)) node(id).mode = bypass ? 4 : 0;
+        node(variation).mode = bypass ? 4 : 0;
         const { output } = await window.app.graphToPrompt();
-        return { model: output[ids[4]].inputs.model, clip: output[ids[5]].inputs.clip, left: ids.slice(1, 4).filter((id) => String(id) in output).length };
-      }, [[checkpoint, stack, lora, variation, sampler, encode], bypass]);
-      expect(await inputs(false)).toEqual({ model: [String(variation), 0], clip: [String(lora), 1], left: 3 });
-      expect(await inputs(true)).toEqual({ model: [String(checkpoint), 0], clip: [String(checkpoint), 1], left: 0 }); // Straight from the checkpoint.
+        return { model: output[sampler].inputs.model, left: String(variation) in output };
+      }, [[checkpoint, variation, sampler], bypass]);
+      expect(await inputs(false)).toEqual({ model: [String(variation), 0], left: true });
+      expect(await inputs(true)).toEqual({ model: [String(checkpoint), 0], left: false }); // Straight from the checkpoint.
     });
 
   });

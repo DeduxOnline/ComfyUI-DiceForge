@@ -14,7 +14,7 @@ export function closeMenu() {
   menu?.remove();
   menu = null;
 }
-// pointerdown too: the canvas cancels mousedown, and a row menu in a node (LoRA Stack's) must close on a click on it.
+// pointerdown too: the canvas cancels mousedown, and a row menu in a node must close on a click on it.
 for (const type of ["mousedown", "pointerdown"]) document.addEventListener(type, (event) => { if (menu && !menu.contains(event.target)) closeMenu(); }, true);
 let lastPoint = { clientX: 200, clientY: 200 };
 document.addEventListener("pointerdown", (event) => { lastPoint = { clientX: event.clientX, clientY: event.clientY }; }, true);

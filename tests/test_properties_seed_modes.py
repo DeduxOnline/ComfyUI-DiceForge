@@ -8,8 +8,8 @@ from collections import Counter
 import pytest
 from hypothesis import assume, given, settings, strategies as st
 from DiceForge import seed_modes
-from DiceForge.seed_modes import (INDEX_LIMIT, BalancedPicker, DeckPicker, RandomPicker, SeedMemory, ShufflePicker, deck_cards,
-                                  make_picker, pick_in_range, pick_index, pick_label, stable_seed)
+from DiceForge.seed_modes import (BalancedPicker, DeckPicker, RandomPicker, SeedMemory, ShufflePicker, deck_cards,
+                                  make_picker, pick_label, stable_seed)
 scaled = lambda count: max(1, count * settings.default.max_examples // 200) # Explicit budgets follow the profile (thorough: 15 times).
 
 names = st.lists(st.text(alphabet="abcdefghijklmnopqrstuvwxyz0123456789 _-", min_size=1, max_size=8), min_size=1, max_size=12, unique=True)
@@ -176,39 +176,6 @@ def test_balanced_long_run_matches_the_weights_and_nothing_waits_too_long(weight
 @given(labels=names, seed=seeds)
 def test_pick_label_sequential_is_the_seed_position(labels, seed):
     assert pick_label(labels, None, seed) == labels[seed % len(labels)]
-
-
-@given(low=st.floats(-1e6, 1e6), span=st.floats(0, 1e6), parts=st.integers(1, 50), seed=seeds, mode=st.sampled_from(MODES))
-def test_pick_in_range_stays_in_range(low, span, parts, seed, mode):
-    high = low + span
-    value = pick_in_range(low, high, parts, make_picker(mode, seed), seed, "range")
-    assert low - 1e-6 * max(1, abs(low)) <= value <= high + 1e-6 * max(1, abs(high))
-
-
-@given(parts=st.integers(1, 30), first=st.integers(0, 10 ** 9))
-def test_pick_in_range_deck_spreads_over_every_part(parts, first):
-    start = first * parts
-    values = [pick_in_range(0.0, 1.0, parts, DeckPicker(random.Random(seed), seed, {}), seed, "spread") for seed in range(start, start + parts)]
-    assert sorted(min(int(value * parts), parts - 1) for value in values) == list(range(parts))
-
-
-@given(count=st.integers(1, 10 ** 15), seed=seeds, mode=st.sampled_from(MODES))
-def test_pick_index_is_always_a_valid_position(count, seed, mode):
-    index = pick_index(count, make_picker(mode, seed), seed, "positions")
-    assert isinstance(index, int) and 0 <= index < count
-
-
-@pytest.mark.parametrize("count", [1, 2, 7, INDEX_LIMIT - 1, INDEX_LIMIT])
-def test_pick_index_deck_covers_every_position_up_to_the_limit(count):
-    first = 5 * count
-    assert sorted(pick_index(count, DeckPicker(random.Random(seed), seed, {}), seed, "cover") for seed in range(first, first + count)) == list(range(count))
-
-
-def test_pick_index_past_the_limit_covers_every_part():
-    count = INDEX_LIMIT * 7 + 3
-    parts = seed_modes.INDEX_PARTS
-    indexes = [pick_index(count, DeckPicker(random.Random(seed), seed, {}), seed, "big") for seed in range(parts)]
-    assert sorted(index * parts // count for index in indexes) == list(range(parts))
 
 
 @given(parts=st.lists(st.one_of(st.text(), st.integers(), st.floats(allow_nan=False)), max_size=5))

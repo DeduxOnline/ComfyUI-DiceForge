@@ -1,5 +1,5 @@
 # Node ids are shared by every node pack in ComfyUI, and when two packs use the same id, the one loaded last wins without a word: a workflow then
-# opens with another pack's node. Every DiceForge id starts with DiceForge, so it can't clash (ComfyUI-RuiquNodes has a VAEDecodeSave, for one).
+# opens with another pack's node. Every DiceForge id starts with DiceForge, so it can't clash with another pack's.
 import asyncio
 import sys
 from comfy_api.latest import io
@@ -17,11 +17,9 @@ def test_node_ids_are_unique():
     assert len(IDS) == len(set(IDS))
 
 
-def test_random_int_and_float_are_in_the_utils_section():
-    # The node library's sections: there is no random section, so the random numbers sit in utils with the other helpers.
-    categories = {node.define_schema().node_id: node.define_schema().category for node in NODES}
-    assert categories["DiceForgeRandomInt"] == categories["DiceForgeRandomFloat"] == "DiceForge/utils"
-    assert "DiceForge/random" not in categories.values()
+def test_danbooru_tag_enhancer_is_hidden_for_now():
+    # Deprecated: out of the node library and search, while a saved workflow that has one still loads and runs it.
+    assert [node.define_schema().node_id for node in NODES if node.define_schema().is_deprecated] == ["DiceForgeDanbooruEnhancer"]
 
 
 def test_every_node_is_registered_by_the_package():

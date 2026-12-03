@@ -29,7 +29,7 @@ wrong. You find problems; someone else fixes them.
    Python tracebacks. `e2e/qa/serve.sh stop` when you are done.
 
 The model files are stand-ins: a workflow that loads a real checkpoint, VAE or LoRA fails, and that is expected. DiceForge's own nodes that need
-no model (random values, prompts and wildcards, resolutions, Danbooru Tag Enhancer through the stand-in, Dice Grid of those) do run.
+no model (prompts and wildcards, resolutions, Random Image, Danbooru Tag Enhancer through the stand-in) do run.
 
 ## Tools
 

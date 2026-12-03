@@ -1,4 +1,4 @@
-// The look of what DiceForge draws in and at nodes (the panels of LoRA Stack, Dice Grid, Random Image, Danbooru Tag Enhancer and XY Plot, the
+// The look of what DiceForge draws in and at nodes (the panels of Random Image and Danbooru Tag Enhancer, the
 // ⋯ menus, the autocomplete), taken from ComfyUI's own palette variables, so it follows the palette the user picks (dark, light or their
 // own) as the core widgets do, with nothing to redraw. Panels get the class df-ui, popups df-ui df-pop.
 //

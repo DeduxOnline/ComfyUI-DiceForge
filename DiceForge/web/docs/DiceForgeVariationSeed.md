@@ -9,6 +9,6 @@ Variations of a picture, as A1111's variation seed: the noise of KSampler's seed
 ## Outputs
 
 - `model` (MODEL): The model whose sampling starts from the blended noise: connect it to KSampler.
-- `label` (STRING): For Dice Grid's label: the variation seed and strength.
+- `label` (STRING): The variation seed and strength, for example for the file name of the image.
 
 More in the [DiceForge guide](https://github.com/DeduxOnline/ComfyUI-DiceForge#variation-seed): examples, tips, and how it works with the other nodes.

@@ -12,7 +12,7 @@ import zipfile
 from concurrent.futures import ThreadPoolExecutor
 import pytest
 from PIL import Image
-from DiceForge import dice_grid, lora_stack, model_info, wildcards_api
+from DiceForge import model_info, wildcards_api
 from test_robustness import ROUTES
 
 PNG = b"\x89PNG\r\n\x1a\n" + b"\x00" * 32
@@ -46,20 +46,12 @@ def zipped(files):
     return buffer.getvalue()
 
 
-def a_grid(node):
-    store = dice_grid.GridStore(dice_grid.grid_key("grid", node))
-    store.clear()
-    store.add(Image.new("RGB", (64, 64)), "ink", "", Image.new("RGB", (128, 128)))
-    store.save()
-
-
 def test_no_route_works_with_files_on_the_event_loop(api, wildcards, models, on_the_loop):
     wildcards("color.txt", "red\nblue\n")
     wildcards("pack.yaml", "pack:\n  pose: [sitting, standing]\n  other: [x]\n")
     wildcards("folder/a.txt", "a\n")
     models("loras", "style/ink.safetensors")
     models("loras", "style/old.safetensors")
-    a_grid("1")
     ink = "kind=loras&file=style/ink.safetensors"
     done = []
 
@@ -90,29 +82,17 @@ def test_no_route_works_with_files_on_the_event_loop(api, wildcards, models, on_
     call("POST", "/diceforge/wildcards/import", data=zipped({"zipped/z.txt": "z\n"}))
     call("GET", "/diceforge/wildcards/export")
     call("DELETE", "/diceforge/wildcards/yaml?file=pack.yaml")
-    # Models: Model info, the browsers, files, LoRA Stack presets, the Civitai key.
+    # Models: Model info, the browsers, files, the Civitai key.
     call("GET", "/diceforge/model-browser?kind=loras")
     call("GET", f"/diceforge/model-info?{ink}")
     call("POST", "/diceforge/model-favorite", {"kind": "loras", "file": "style/ink.safetensors", "favorite": True})
     call("POST", "/diceforge/model-info", {"kind": "loras", "file": "style/ink.safetensors", "user": {"notes": "x"}})
     call("POST", "/diceforge/model-bases", {"items": [{"kind": "loras", "file": "style/ink.safetensors"}]})
-    call("POST", "/diceforge/lora-triggers", {"loras": ["style/ink.safetensors"]})
-    call("POST", "/diceforge/lora-presets", {"name": "p", "stack": {"rows": []}})
-    call("GET", "/diceforge/lora-presets")
-    call("GET", "/diceforge/lora-presets/file?name=p")
-    call("DELETE", "/diceforge/lora-presets?name=p")
     call("POST", "/diceforge/models/rename", {"kind": "loras", "file": "style/old.safetensors", "to": "style/older"})
     undo = call("DELETE", "/diceforge/models/file?kind=loras&file=style/older.safetensors")["undo"]
     call("POST", "/diceforge/models/restore", {"kind": "loras", "id": undo})
     call("POST", "/diceforge/civitai/key", {"key": ""})
     call("GET", "/diceforge/civitai/key")
-    # XY Plot's preview with a LoRA axis (the LoRA files are listed), and Dice Grid's cells.
-    models("loras", "style/new.safetensors") # The LoRA list is listed again.
-    call("POST", "/diceforge/xy-plot", {"x_type": "lora", "x_values": "style/*", "y_type": "none", "y_values": ""})
-    call("GET", "/diceforge/grid?node=1")
-    call("GET", "/diceforge/grid/image?node=1&file=00000.png&full=1")
-    call("POST", "/diceforge/grid/keep", {"node": "1", "file": "00000.png", "kept": True})
-    call("POST", "/diceforge/grid/save", {"node": "1"})
     for method, path in ROUTES: # And every route with nothing in it.
         api(method, path, {})
     assert on_the_loop == []
@@ -139,16 +119,3 @@ def test_a_lookup_keeps_the_star_and_notes_saved_while_it_ran(api, models, monke
     assert status == 200 and body["favorite"] is True and body["user"] == {"notes": "mine"}
     saved = model_info.read_info("loras", "ink.safetensors")
     assert saved["favorite"] is True and saved["user"] == {"notes": "mine"} and saved["sha256"] == body["sha256"]
-
-
-def test_a_preset_that_cant_be_read_says_why(api, monkeypatch):
-    assert api("POST", "/diceforge/lora-presets", {"name": "locked", "stack": {"rows": []}})[0] == 200
-    try:
-        def refuse(path):
-            raise PermissionError(13, "Permission denied", path)
-        monkeypatch.setattr(lora_stack, "read_json", refuse)
-        status, text = api("GET", "/diceforge/lora-presets/file?name=locked")
-        assert status == 400 and "Permission denied" in text
-        assert api("GET", "/diceforge/lora-presets/file?name=nothing")[0] == 404
-    finally:
-        api("DELETE", "/diceforge/lora-presets?name=locked")

@@ -16,7 +16,7 @@ const version = option("version", projectVersion());
 const out = option("out", path.join(__dirname, "..", "workflows", `${version}.json`));
 
 // In the page: every DiceForge node, each widget changed from its default (numbers up a step, the next choice, booleans flipped, text written),
-// the seeds' "control after generate" fixed so a run doesn't change them, and LoRA Stack given rows.
+// the seeds' "control after generate" fixed so a run doesn't change them.
 function build() {
   const { app, LiteGraph } = window;
   const kept = (widget) => widget.serialize !== false && widget.options?.serialize !== false; // Not the panels (previews, the LoRA list).
@@ -45,9 +45,7 @@ function build() {
     app.graph.add(node);
     for (const widget of node.widgets ?? []) {
       if (!kept(widget)) continue;
-      const value = type === "DiceForgeLoraStack" && widget.name === "loras"
-        ? JSON.stringify({ rows: [{ lora: "style/ink.safetensors", strength: 0.8, on: true }, { lora: "detail.safetensors", strength: 0.5, on: false }], groups: {}, separate_clip: false })
-        : changedValue(widget);
+      const value = changedValue(widget);
       widget.value = value;
       widget.callback?.(value);
     }

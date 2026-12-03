@@ -5,22 +5,13 @@
 const fs = require("fs");
 const { test, expect, basePath, openComfy, addNodes, connect, widgetValue, setWidget, menuItems, clickMenu, queueFromPage, nodeElement } = require("./helpers");
 
-const ALL_NODES = ["DiceForgeSDXLResolutionList", "DiceForgeResolutionSelector", "DiceForgeCLIPDualTextEncode", "DiceForgeWildcardsToText", "DiceForgeRandomInt", "DiceForgeRandomFloat",
-  "DiceForgeRandomLora", "DiceForgeRandomCheckpoint", "DiceForgeRandomDiffusionModel", "DiceForgeRandomImage", "DiceForgeGrid", "DiceForgeRandomSampler",
-  "DiceForgeRandomVAE", "DiceForgeLoadVAEDecodeSave", "DiceForgeVAEDecodeSave", "DiceForgeLoadDiffusionModelCLIP", "DiceForgeLoraStack", "DiceForgeXYPlot", "DiceForgeVariationSeed", "DiceForgeHiresUpscale", "DiceForgeDanbooruEnhancer", "DiceForgeWildcardNote"];
-const STACK = JSON.stringify({ rows: [{ lora: "style/ink.safetensors", strength: 0.7, random: true, min: 0.4, max: 0.9, group: "A", triggers: "custom", trigger_words: ["ink style"] },
-  { lora: "detail.safetensors", strength: 1.2, on: false }], groups: { A: { min: 0, max: 1 } }, separate_clip: true });
+const ALL_NODES = ["DiceForgeSDXLResolutionList", "DiceForgeResolutionSelector", "DiceForgeCLIPDualTextEncode", "DiceForgeWildcardsToText", "DiceForgeRandomImage",
+  "DiceForgeVariationSeed", "DiceForgeDanbooruEnhancer"];
 // Values that differ from the defaults, so a value lost on the way shows.
 const CHANGES = {
   DiceForgeSDXLResolutionList: { resolution: "High-Res", "resolution.size": "1152 x 1536", seed: 123456789, rescale: "to longest side", "rescale.longer_side": 2048, multiple: 64, batch: 3, randomizer_mode: "deck" },
   DiceForgeResolutionSelector: { aspect_ratio: "Random Portrait", megapixels: 2.3, seed: 42, multiple: 32, batch: 2, randomizer_mode: "balanced" },
   DiceForgeCLIPDualTextEncode: { positive: "портрет, {a|b} __color__ 🎲\nвторая строка", negative: "нет, ${x}", seed: 9007199254740991, seed_mode: "mutate", trim: false },
-  DiceForgeRandomInt: { min: -50, max: 50, step: 5, seed: 7, seed_mode: "sequential" },
-  DiceForgeRandomFloat: { min: -1.5, max: 2.25, step: 0.25, seed: 8, seed_mode: "shuffle", parts: 7 },
-  DiceForgeRandomSampler: { samplers: "euler,\ndpmpp_2m", schedulers: "karras", seed: 11, seed_mode: "deck" },
-  DiceForgeGrid: { count: 9, columns: 3, cell_width: 256, save: false, filename_prefix: "e2e/ui grid", name: "ui grid", legend: "легенда", legend_position: "bottom", numbered: true },
-  DiceForgeLoraStack: { loras: STACK, seed: 99, seed_mode: "shuffle" },
-  DiceForgeWildcardNote: { text: "строка, __color__\nsecond line", wildcard: "hair/style", mode: "replace file" },
 };
 const values = (page, id) => page.evaluate((id) => Object.fromEntries(window.app.graph.getNodeById(id).widgets
   .filter((widget) => !["preview_ratio", "preview_megapixels"].includes(widget.name) && widget.serialize !== false && widget.type !== "button")
@@ -50,7 +41,6 @@ for (const vue of [true, false]) {
         await page.waitForTimeout(500);
         for (const [id, type] of await nodeIds(page)) expect(await values(page, id), `${type}, round ${round + 1}`).toEqual(before[type]);
       }
-      expect(JSON.parse(before.DiceForgeLoraStack.loras)).toEqual(JSON.parse(STACK));
     });
 
     test("damaged workflows open without breaking the page", async ({ page }) => {
@@ -72,45 +62,21 @@ for (const vue of [true, false]) {
         expect((await nodeIds(page)).length, `damage ${index}`).toBe(ALL_NODES.length);
         await expect(page.getByText("Loading aborted"), `damage ${index}`).toHaveCount(0);
       }
-      for (const loras of ["{oops", "null", "[]", "5", '"text"', '{"rows": 5}', '{"rows": [null, 5, "x", {"lora": 5}, {"strength": 1}]}', '{"rows": [{"lora": "a"}], "groups": [1]}',
-        '{"rows": [{"lora": "style/ink.safetensors", "trigger_words": "ink style", "min": "x", "group": {"a": 1}}]}']) {
-        const workflow = structuredClone(good);
-        const stack = workflow.nodes.find((node) => node.type === "DiceForgeLoraStack");
-        stack.widgets_values[0] = loras;
-        await reload(page, JSON.stringify(workflow));
-        await expect(page.getByText("Loading aborted"), loras).toHaveCount(0);
-        // The classic canvas (frontend 1.55) puts a node's panel in the page once the node has been on screen: show the LoRA Stack first.
-        await page.evaluate(() => window.app.canvas.centerOnNode(window.app.graph.nodes.find((node) => node.comfyClass === "DiceForgeLoraStack")));
-        await expect(page.locator(".dfls").first().locator("button.add"), loras).toBeAttached();
-        await page.locator(".dfls").first().locator("button.add").dispatchEvent("click"); // The panel still works: the browser opens.
-        await expect(page.locator(".dflb")).toBeVisible();
-        await page.keyboard.press("Escape");
-      }
     });
 
     test("a copied node is independent of the original", async ({ page }) => {
-      const [stack, encode] = await addNodes(page, [{ type: "DiceForgeLoraStack", widgets: { loras: STACK } }, { type: "DiceForgeCLIPDualTextEncode", pos: [500, 40], widgets: { positive: "original" } }]);
-      await page.evaluate(([stack, encode]) => {
-        const graph = window.app.graph;
-        window.app.canvas.selectItems([graph.getNodeById(stack), graph.getNodeById(encode)]);
+      const [encode] = await addNodes(page, [{ type: "DiceForgeCLIPDualTextEncode", widgets: { positive: "original" } }]);
+      await page.evaluate((encode) => {
+        window.app.canvas.selectItems([window.app.graph.getNodeById(encode)]);
         window.app.canvas.copyToClipboard();
         window.app.canvas.graph_mouse = [100, 700];
         window.app.canvas.pasteFromClipboard();
-      }, [stack, encode]);
-      const copied = () => page.evaluate(([stack, encode]) => window.app.graph.nodes.filter((node) => ![stack, encode].includes(node.id)).map((node) => [node.id, node.comfyClass]), [stack, encode]);
-      await expect.poll(async () => (await copied()).length).toBe(2);
-      const copies = await copied();
-      expect(copies.map(([, type]) => type).sort()).toEqual(["DiceForgeCLIPDualTextEncode", "DiceForgeLoraStack"]);
-      const stackCopy = copies.find(([, type]) => type === "DiceForgeLoraStack")[0];
-      const encodeCopy = copies.find(([, type]) => type === "DiceForgeCLIPDualTextEncode")[0];
-      expect(await widgetValue(page, stackCopy, "loras")).toBe(STACK);
-      await expect(page.locator(".dfls")).toHaveCount(2);
-      // Removing a row in the copy's panel leaves the original alone.
-      const copyPanel = page.locator(".dfls").nth(1);
-      await copyPanel.locator(".row").first().locator("button.more").click();
-      await page.locator(".df-menu button", { hasText: "Remove" }).click();
-      await expect.poll(async () => JSON.parse(await widgetValue(page, stackCopy, "loras")).rows.length).toBe(1);
-      expect(JSON.parse(await widgetValue(page, stack, "loras")).rows.length).toBe(2);
+      }, encode);
+      const copied = () => page.evaluate((encode) => window.app.graph.nodes.filter((node) => node.id !== encode).map((node) => [node.id, node.comfyClass]), encode);
+      await expect.poll(async () => (await copied()).length).toBe(1);
+      const [[encodeCopy, type]] = await copied();
+      expect(type).toBe("DiceForgeCLIPDualTextEncode");
+      expect(await widgetValue(page, encodeCopy, "positive")).toBe("original");
       await setWidget(page, encodeCopy, "positive", "copy");
       expect(await widgetValue(page, encode, "positive")).toBe("original");
     });

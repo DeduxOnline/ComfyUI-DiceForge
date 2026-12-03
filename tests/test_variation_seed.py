@@ -1,11 +1,10 @@
-# Variation Seed (DiceForge/variation_seed.py): the spherical blend of two noises, the wrapper that puts it into the sampling, and XY Plot's
-# variation axes.
+# Variation Seed (DiceForge/variation_seed.py): the spherical blend of two noises, and the wrapper that puts it into the sampling.
 import torch
 import comfy.model_patcher
 import comfy.patcher_extension
 import comfy.sample
 import pytest
-from DiceForge import variation_seed, xy_plot
+from DiceForge import variation_seed
 from DiceForge.variation_seed import VariationSeed, blend_noise, slerp, with_variation
 
 
@@ -52,17 +51,3 @@ def test_the_wrapper_gives_the_sampler_the_blended_noise():
     again = with_variation(patched, 6, 0.3) # Another Variation Seed after it: only the last one counts.
     assert len(again.wrappers[comfy.patcher_extension.WrappersMP.OUTER_SAMPLE][variation_seed.WRAPPER_KEY]) == 1
     assert with_variation(original, 5, 0) is original
-
-
-def test_xy_plot_variation_axes(monkeypatch):
-    calls = []
-    monkeypatch.setattr(xy_plot, "with_variation", lambda model, seed, strength: (calls.append((seed, strength)) or f"{model}~{seed}"))
-    inputs = {"x_type": "variation seed", "x_values": "1-3", "y_type": "none", "y_values": "", "variation_strength": 0.1, "model": "m"}
-    cells = [xy_plot.XYPlot.execute(index=index, **inputs).result for index in range(3)]
-    assert [cell[0] for cell in cells] == ["m~1", "m~2", "m~3"] and [cell[8] for cell in cells] == ["variation 1", "variation 2", "variation 3"]
-    assert calls == [(1, 0.1), (2, 0.1), (3, 0.1)]
-    strengths = xy_plot.XYPlot.execute(index=1, x_type="variation strength", x_values="0, 0.1", y_type="none", y_values="", variation_seed=7, model="m").result
-    assert strengths[0] == "m~7" and calls[-1] == (7, 0.1)
-    assert xy_plot.XYPlot.execute(index=0, x_type="variation strength", x_values="0, 0.1", y_type="none", y_values="", model="m").result[0] == "m" # 0: none.
-    with pytest.raises(ValueError, match="variation needs the model"):
-        xy_plot.XYPlot.execute(index=0, x_type="variation seed", x_values="1", y_type="none", y_values="", variation_strength=0.1)

@@ -12,7 +12,6 @@ nodes and features, a patch for fixes. Each version is a [release on GitHub](htt
   description and picture, what it has besides its inputs (buttons, panels, menu tools, warnings), its inputs with their defaults and
   tooltips (advanced ones apart, with the inputs a resolution or rescale choice adds), its outputs, and a link to its README section.
   Inputs and outputs are lists, which wrap in the narrow panel (a table there was cut off).
-  Load VAE + Decode + Save and VAE Decode + Save got a description.
 - CI: a QA tools workflow, run by hand, for a machine without Node.js: the frontend internals, the pictures and size checks of every
   node in both designs, and the times with a lot of data, on any ComfyUI commit (master by default), kept as the `qa-out` artifact.
 - Wildcard Browser: yaml wildcards are edited, no longer read-only. A yaml file is one row of the tree, opened whole in the lines view and
@@ -20,8 +19,6 @@ nodes and features, a patch for fixes. Each version is a [release on GitHub](htt
   ↶ Undo and added (＋ New card) in their yaml file, keeping its comments and layout. 🔁 Replace changes yaml wildcards too.
 - Wildcard Browser: 🂠 Card per line, a yaml card of several lines as a card per line with its own picture, and the A1111 Wildcard Gallery's
   picture places (cards/POSES/sitting.jpeg, POSES/standing/[0].jpeg for a line).
-- Wildcard Note (DiceForge/utils): a note for a wildcard's lines, with the prompt fields' tools; 💾 Save to WildCard adds its new lines to the
-  wildcard file picked in its list (txt or yaml), puts them in place of the file's lines, or makes a new file.
 - The windows open where they were closed: Wildcard Browser (search, ★ Favorites, the open file with its unsaved changes, scrolling), Tag Browser
   (search, type, order, scrolling), syntax guide (search), model browsers (search, tag filter, order, scrolling).
 - The windows can be resized by their bottom-right corner and keep their size (a double-click on the title: the default size).
@@ -56,6 +53,7 @@ nodes and features, a patch for fixes. Each version is a [release on GitHub](htt
   with published releases (from the first one on) open with every value; the README names every node, input and output, and its links and pictures work; code that is never
   allowed (HTML built from text, eval, unsafe yaml, a shell, pickle).
 ### Changed
+- Danbooru Tag Enhancer is deprecated for now: the node library and search hide it, and a workflow that has one keeps working.
 - Wildcard Note is out of the node library for now (deprecated: the library hides it, and a workflow that has one still runs it).
 - Random Int and Random Float are in the utils section of the node library: the random section is gone.
 - Nodes keep the height you set: a DiceForge node no longer fits itself to its content, in either design. In the classic canvas a new node can be 8–16 px shorter than its panel's content: drag its corner to give it the room.
@@ -103,6 +101,10 @@ nodes and features, a patch for fixes. Each version is a [release on GitHub](htt
   tests wait for what they check instead of a fixed time.
 
 ### Removed
+- This version keeps the prompt tools, the two resolution nodes, Random Image and Variation Seed. Removed: Random Int, Random Float,
+  Random Sampler, Random LoRA, Random Checkpoint, Random Diffusion Model, Random VAE, LoRA Stack and its presets, HiresFix (Load VAE),
+  XY Plot, Dice Grid, Wildcard Note, Load Diffusion Model + CLIP, Load VAE + Decode + Save and VAE Decode + Save, with the model browsers'
+  *Use folder*, *+ Add* and *Fits the model*, which only these nodes used. A workflow with one of them shows it as missing.
 - XY Plot's ▶ Queue button and the headers on the node: Run with the batch count does it (above), the headers are in the plot plan.
 - CLIP Dual Text Encode: the preview of the last run's prompts under the inputs. The prompts as encoded are in 🕘 Prompt history, whose
   entries now also show what the run noted next to the seed (combination N of M, the LoRAs of `<lora:...>` tags).

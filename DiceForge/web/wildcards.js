@@ -11,13 +11,13 @@ const openBrowser = (node) => import("./wildcard_browser.js").then((browser) => 
 const NODE_TYPE = "DiceForgeCLIPDualTextEncode";
 const FIELDS = ["positive", "negative"];
 // The nodes whose text fields get the prompt tools (autocomplete, highlighting, the browsers' + Add, the syntax guide), and their fields.
-const PROMPT_NODES = { [NODE_TYPE]: FIELDS, DiceForgeWildcardsToText: ["text"], DiceForgeWildcardNote: ["text"] };
+const PROMPT_NODES = { [NODE_TYPE]: FIELDS, DiceForgeWildcardsToText: ["text"] };
 const fieldsOf = (node) => PROMPT_NODES[node?.comfyClass] ?? null;
 const isPromptNode = (node) => !!fieldsOf(node);
 
 // The wildcard list, fetched once and shared: keystrokes while it loads wait for the same request instead of each sending one (their answers could
-// come back in any order). listCache is the last list that arrived, for drawing the browser; the listeners hear of each new list (Wildcard Note's
-// file list follows the files made, renamed and deleted elsewhere).
+// come back in any order). listCache is the last list that arrived, for drawing the browser; the listeners hear of each new list (the Wildcard
+// Browser reads its cards' lines again).
 let listCache = null, listRequest = null;
 const listListeners = new Set();
 export const onWildcardList = (listener) => { listListeners.add(listener); return () => listListeners.delete(listener); }; // Gives what stops it.

@@ -12,22 +12,21 @@ import { closeMenu, keysButton, keysOnQuestion, menuAt, menuOpen, slashToSearch,
 
 // Model browsers (node menu): LoRA, Checkpoint, Diffusion Model, Text Encoder and VAE Browser. The model files as cards with a preview, name, base model and trigger words from Civitai
 // (looked up by the file's hash, as in Model info), a folder tree, search and filters. What a card's button does depends on the node it was opened
-// from: "Use" puts the file in a loader's list, "Use folder" puts a folder in Random LoRA / Random Checkpoint, "+ Triggers" inserts a LoRA's trigger
-// words into CLIP Dual Text Encode's prompt. The browsers also manage the files (manage: true): ＋ Find on Civitai downloads new ones (civitai.js),
+// from: "Use" puts the file in a loader's list, "+ Triggers" inserts a LoRA's trigger words into CLIP Dual Text Encode's
+// prompt. The browsers also manage the files (manage: true): ＋ Find on Civitai downloads new ones (civitai.js),
 // ✎ renames one, ⇄ moves one to another folder (or drag its card onto a folder in the tree) and 🗑 deletes one, with its preview and Model info.
 // ☆ on a card makes it a favorite (kept in its Model info, so it goes with the file); ★ Favorites in the tree shows only those.
-// Several at once: Ctrl+click picks cards (Shift+click a range, or ☐ Select to pick with plain clicks), and the bar above the cards stars, moves,
-// deletes or adds (LoRA Stack) all of them; dragging a picked card onto a folder moves every picked one.
+// Several at once: Ctrl+click picks cards (Shift+click a range, or ☐ Select to pick with plain clicks), and the bar above the cards stars, moves
+// or deletes all of them; dragging a picked card onto a folder moves every picked one.
 const CLIP_NODE = "DiceForgeCLIPDualTextEncode";
 const BROWSERS = [
-  { kind: "loras", icon: "🎴", title: "LoRA", one: "LoRA", plural: "LoRAs", widget: /lora/i, random: "DiceForgeRandomLora", randomName: "Random LoRA", triggers: true, manage: true },
-  { kind: "checkpoints", icon: "🗃️", title: "Checkpoint", one: "checkpoint", plural: "checkpoints", widget: /ckpt|checkpoint/i, random: "DiceForgeRandomCheckpoint", randomName: "Random Checkpoint", triggers: false, manage: true },
-  { kind: "diffusion_models", icon: "🧊", title: "Diffusion Model", one: "diffusion model", plural: "diffusion models", widget: /unet|diffusion/i, random: "DiceForgeRandomDiffusionModel",
-    randomName: "Random Diffusion Model", triggers: false, manage: true,
+  { kind: "loras", icon: "🎴", title: "LoRA", one: "LoRA", plural: "LoRAs", widget: /lora/i, triggers: true, manage: true },
+  { kind: "checkpoints", icon: "🗃️", title: "Checkpoint", one: "checkpoint", plural: "checkpoints", widget: /ckpt|checkpoint/i, triggers: false, manage: true },
+  { kind: "diffusion_models", icon: "🧊", title: "Diffusion Model", one: "diffusion model", plural: "diffusion models", widget: /unet|diffusion/i, triggers: false, manage: true,
     civitaiHint: "Civitai lists diffusion models as Checkpoints: pick a version whose file is the diffusion model alone (often marked fp8, unet or \"model only\"); a full checkpoint belongs in the Checkpoint Browser." },
   { kind: "text_encoders", icon: "🔤", title: "Text Encoder", one: "text encoder", plural: "text encoders", widget: /clip|text_encoder/i, skip: /vision/i, triggers: false,
     manage: true, civitai: false },
-  { kind: "vae", icon: "🎨", title: "VAE", one: "VAE", plural: "VAEs", widget: /vae/i, random: "DiceForgeRandomVAE", randomName: "Random VAE", triggers: false, manage: true },
+  { kind: "vae", icon: "🎨", title: "VAE", one: "VAE", plural: "VAEs", widget: /vae/i, triggers: false, manage: true },
 ];
 
 // The choices of a list widget, as names. The frontend keeps them as an array, but also takes a function or an object (its keys), and other
@@ -45,31 +44,14 @@ function valuesOf(widget) {
 // value alone is enough: the Asset API's widgets have no list, and other extensions keep the list in their own form.
 const isModelWidget = (widget, spec) => spec.widget.test(widget.name)
   && ((typeof widget.value === "string" && MODEL_FILE.test(widget.value)) || valuesOf(widget)?.some((value) => MODEL_FILE.test(value)) === true);
-// What a browser can do for a node: set a model list widget, set a folder widget, or insert trigger words. One target per model widget (Load
-// Diffusion Model + CLIP and DualCLIPLoader have two text encoders); none when the node has nothing for this browser.
+// What a browser can do for a node: set a model list widget or insert trigger words. One target per model widget (DualCLIPLoader
+// has two text encoders); none when the node has nothing for this browser.
 function targetsOf(node, spec) {
   if (!node || spec.skip?.test(node.comfyClass ?? "")) return [];
   if (node.comfyClass === CLIP_NODE) return spec.triggers ? [{ triggers: true }] : [];
-  if (spec.random && node.comfyClass === spec.random) {
-    const folder = node.widgets?.find((widget) => widget.name === "folder" && valuesOf(widget));
-    return folder ? [{ folder }] : [];
-  }
   return (node.widgets ?? []).filter((widget) => isModelWidget(widget, spec)).map((model) => ({ model }));
 }
 const targetOf = (node, spec) => targetsOf(node, spec)[0] ?? null;
-// Base model families of Civitai's names: LoRAs of another family do not work on the model; within a family (SDXL, Pony, Illustrious, NoobAI) a LoRA
-// often works on another base's model, but not as well. Unknown bases compare as nothing.
-function family(base) {
-  const name = base.toLowerCase();
-  const families = [[/pony|illustrious|noob|sdxl|playground/, "SDXL"], [/^sd ?1/, "SD 1"], [/^sd ?2/, "SD 2"], [/^sd ?3\.5/, "SD 3.5"], [/^sd ?3/, "SD 3"],
-    [/^flux\.?1|^flux 1/, "Flux.1"], [/^flux\.?2/, "Flux.2"], [/hunyuan video/, "Hunyuan Video"], [/^wan/, "Wan"]];
-  return families.find(([pattern]) => pattern.test(name))?.[1] ?? name;
-}
-function compareBases(lora, model) {
-  if (!lora || !model || lora.toLowerCase() === model.toLowerCase()) return null;
-  if (family(lora) === family(model)) return { level: "warn", text: `Made for ${lora}, the model is ${model}: it may work, but not as well.` };
-  return { level: "bad", text: `Made for ${lora}, the model is ${model}: a LoRA for another model family does not work on it.` };
-}
 function setWidget(node, widget, value) {
   widget.value = value;
   widget.callback?.(value, app.canvas, node);
@@ -131,8 +113,7 @@ async function lookUp(kind, file) {
   return (await fetchList(kind)).find((entry) => entry.file === file);
 }
 
-// target: what the buttons do (targetOf for a node's menu), or { pick(file), label, hint, base } from another extension (LoRA Stack): pick returns
-// true to close the browser, or a message to show; base (the connected model's base model) starts the list on the files that fit it.
+// target: what the buttons do (targetOf for a node's menu).
 async function openBrowser(node, spec, target = targetOf(node, spec)) {
   addStyle();
   const { kind } = spec;
@@ -140,7 +121,6 @@ async function openBrowser(node, spec, target = targetOf(node, spec)) {
   let files = [], folder = "", selectedFile = target?.model?.value, stopLookUp = null;
   const search = element("input", { placeholder: "Search by file, name, trigger word, tag or creator…" });
   const base = element("select", {}, element("option", { value: "" }, "All base models"));
-  const FITS = "\u0001fits";
   const FAVORITES = "\u0002favorites"; // The ★ Favorites row of the tree, as the picked "folder".
   const sort = element("select", {}, ...[["name", "Name"], ["new", "Newest first"], ["base", "Base model"], ["downloads", "Most downloaded"], ["likes", "Most liked"],
     ["updated", "Updated on Civitai"], ["size", "Largest first"]].map(([value, label]) => element("option", { value }, label)));
@@ -231,7 +211,6 @@ async function openBrowser(node, spec, target = targetOf(node, spec)) {
     if (!picked.size) return batch.replaceChildren();
     const plural = picked.size === 1 ? what : spec.plural;
     batch.replaceChildren(element("span", { class: "count" }, `${picked.size} ${plural} picked`),
-      ...(target?.pick && target.multi ? [element("button", { class: "go batch-add", onclick: () => background(batchAdd()) }, `${target.label} all`)] : []),
       ...(picked.size === 2 ? [element("button", { class: "batch-compare", title: "The two side by side: what differs is marked", onclick: () => compare(...[...picked].map((file) => files.find((entry) => entry.file === file))) }, "⇆ Compare")] : []),
       element("button", { class: "batch-star", onclick: () => background(batchFavorite(true)) }, "★ Star"),
       element("button", { class: "batch-unstar", onclick: () => background(batchFavorite(false)) }, "☆ Unstar"),
@@ -300,13 +279,6 @@ async function openBrowser(node, spec, target = targetOf(node, spec)) {
     const back = ids.length - failed.length;
     say(`Brought back ${back} ${back === 1 ? what : spec.plural}.${failed.length ? ` Not done: ${failed.join("; ")}` : ""}`);
   }
-  async function batchAdd() {
-    const list = [...picked];
-    for (const file of list) target.pick(file);
-    clearPicked();
-    say(`Added ${list.length} ${list.length === 1 ? what : spec.plural}.`);
-  }
-
   function replaceEntry(entry) {
     if (!entry) return;
     files = files.map((file) => (file.file === entry.file ? entry : file));
@@ -321,13 +293,6 @@ async function openBrowser(node, spec, target = targetOf(node, spec)) {
       } }, entry.file === target.model.value ? "In use" : "Use");
       use.disabled = entry.file === target.model.value;
       return [use];
-    }
-    if (target?.pick) {
-      return [element("button", { class: "go", onclick: () => {
-        const result = target.pick(entry.file);
-        if (result === true) close();
-        else if (typeof result === "string") say(result);
-      } }, target.label)];
     }
     if (target?.triggers) {
       return [element("button", { class: "go", title: entry.trigger_words.length ? entry.trigger_words.join(", ") : "No trigger words known: look it up on Civitai or add your own in Info", onclick: () => {
@@ -349,8 +314,7 @@ async function openBrowser(node, spec, target = targetOf(node, spec)) {
       box.append(wrapper);
     }
     if (entry.base_model) {
-      const fit = target?.base ? compareBases(entry.base_model, target.base) : null;
-      box.append(element("span", { class: "base", title: fit?.text ?? "" }, `${fit ? (fit.level === "bad" ? "⛔ " : "⚠️ ") : ""}${entry.base_model}`));
+      box.append(element("span", { class: "base" }, entry.base_model));
     }
     box.append(element("button", { class: "fav" + (entry.favorite ? " on" : ""), title: entry.favorite ? "A favorite: click to remove the star" : "Add to favorites",
       onclick: (event) => { event.stopPropagation(); background(setFavorite(entry, !entry.favorite)); } }, entry.favorite ? "★" : "☆"));
@@ -546,14 +510,14 @@ async function openBrowser(node, spec, target = targetOf(node, spec)) {
     const query = search.value.trim().toLowerCase();
     const text = [entry.file, entry.name, entry.base_model, entry.creator, ...entry.trigger_words, ...(entry.tags ?? [])].join(" ").toLowerCase();
     const inFolder = folder === FAVORITES ? entry.favorite : !folder || folderOf(entry.file) === folder || folderOf(entry.file).startsWith(folder + "/");
-    const baseOk = !base.value || (base.value === FITS ? compareBases(entry.base_model, target.base)?.level !== "bad" : entry.base_model === base.value);
+    const baseOk = !base.value || (entry.base_model === base.value);
     const tagOk = !tagFilter.value || (entry.tags ?? []).includes(tagFilter.value);
     const dupeOk = !onlyDupes || copiesOf(entry).length > 0;
     const updateOk = !onlyUpdates || !!entry.newer;
     return inFolder && baseOk && tagOk && dupeOk && updateOk && (!query || query.split(/\s+/).every((word) => text.includes(word)));
   }
   // Folders open in the tree, kept per kind between openings (and reloads) in this browser. Subfolders start closed; ▸ opens one, and the folder
-  // picked in the tree (or the one a Random loader uses) is opened to.
+  // picked in the tree is opened to.
   const openKey = `diceforge.browser.${kind}.open`;
   const opened = (() => { try { return new Set(JSON.parse(localStorage.getItem(openKey)) || []); } catch { return new Set(); } })();
   const keepOpened = () => { try { localStorage.setItem(openKey, JSON.stringify([...opened])); } catch { /* No storage: open only for this visit. */ } };
@@ -571,7 +535,6 @@ async function openBrowser(node, spec, target = targetOf(node, spec)) {
     const folders = [...counts.keys()].sort((a, b) => a.localeCompare(b));
     const parents = new Set(folders.map((path) => path.split("/").slice(0, -1).join("/")).filter(Boolean));
     openTo(folder);
-    if (typeof target?.folder?.value === "string") openTo(target.folder.value); // The folder the Random loader uses shows.
     const shown = folders.filter((path) => { // Every folder above it open.
       const parts = path.split("/");
       return parts.slice(0, -1).every((_, index) => opened.has(parts.slice(0, index + 1).join("/")));
@@ -589,17 +552,9 @@ async function openBrowser(node, spec, target = targetOf(node, spec)) {
       const twist = parents.has(path)
         ? element("span", { class: "twist", title: opened.has(path) ? "Close the folder" : "Open the folder", onclick: (event) => { event.stopPropagation(); toggle(path); } }, opened.has(path) ? "▾" : "▸")
         : element("span", { class: "twist" });
-      const useFolder = target?.folder && path && valuesOf(target.folder)?.includes(path)
-        ? [element("button", { title: `Pick the ${spec.plural} of ${path} in ${spec.randomName}`, onclick: (event) => {
-            event.stopPropagation();
-            setWidget(node, target.folder, path);
-            say(`${spec.randomName} now picks from ${path}.`);
-            drawTree();
-          } }, target.folder.value === path ? "In use" : "Use folder")]
-        : [];
       const row = element("div", { class: "row" + (path === folder ? " sel" : ""), "data-path": path, style: `padding-left:${6 + depth * 12}px`, onclick: () => { folder = path; draw(); } },
         ...(path ? [twist] : []), element("span", { class: "name" }, path ? `📁 ${path.split("/").pop()}` : `All ${spec.plural}`), element("span", { class: "muted", title: `${counts.get(path)} ${counts.get(path) === 1 ? what : spec.plural}, ${sizeText(sizes.get(path))} on the disk` }, counts.get(path)),
-        element("span", { class: "size" }, sizeText(sizes.get(path))), ...useFolder);
+        element("span", { class: "size" }, sizeText(sizes.get(path))));
       if (spec.manage) { // A card dropped on a folder moves there; on "All", to the top folder.
         dropTarget(row, kind, (file) => {
           if (picked.has(file) && picked.size > 1) return background(batchMove(path)); // A picked card takes the other picked ones along.
@@ -615,9 +570,8 @@ async function openBrowser(node, spec, target = targetOf(node, spec)) {
     const bases = [...new Set(files.map((entry) => entry.base_model).filter(Boolean))].sort((a, b) => a.localeCompare(b, undefined, { numeric: true })); // SD 1.5 before SDXL 1.0, Flux.1 D before Flux.1 S.
     const chosen = base.value;
     base.replaceChildren(element("option", { value: "" }, "All base models"),
-      ...(target?.base ? [element("option", { value: FITS, title: "The same base, the same family (⚠) and the ones not looked up yet" }, `Fits the model (${target.base})`)] : []),
       ...bases.map((name) => element("option", { value: name }, name)));
-    base.value = chosen === FITS || bases.includes(chosen) ? chosen : "";
+    base.value = bases.includes(chosen) ? chosen : "";
     const tagCounts = new Map();
     for (const tag of files.flatMap((entry) => entry.tags ?? [])) tagCounts.set(tag, (tagCounts.get(tag) ?? 0) + 1);
     const chosenTag = tagFilter.value;
@@ -671,7 +625,7 @@ async function openBrowser(node, spec, target = targetOf(node, spec)) {
     }
   });
   for (const input of [search, base, tagFilter, sort]) input.addEventListener(input === search ? "input" : "change", draw);
-  const hint = target?.pick ? target.hint : target?.model ? `Use puts a ${what} in ${target.model.name}.` : target?.folder ? `Use folder sets the folder ${spec.randomName} picks from.` : target?.triggers ? `+ Triggers inserts a ${what}'s trigger words where the cursor was in the prompt.` : "";
+  const hint = target?.model ? `Use puts a ${what} in ${target.model.name}.` : target?.triggers ? `+ Triggers inserts a ${what}'s trigger words where the cursor was in the prompt.` : "";
   const heading = element("h2", {}, `${spec.title} Browser`), dialog = element("div", { class: "dflb" });
   const stopSize = keepSize(dialog, `browser.${kind}`, heading);
   back.append(dialog);
@@ -679,7 +633,7 @@ async function openBrowser(node, spec, target = targetOf(node, spec)) {
     heading,
     element("div", { class: "top" }, search, base, tagFilter, sort, dupesButton, updatesButton, selectMode, lookAll, blurToggle,
       ...(spec.manage && spec.civitai !== false ? [element("button", { class: "go find", title: `Search Civitai and download ${spec.plural} into models/${kind}`, onclick: () => background(openCivitaiSearch({
-        kind, title: spec.title, plural: spec.plural, icon: spec.icon, hint: spec.civitaiHint ?? "", base: target?.base, folders: [...new Set(files.map((entry) => folderOf(entry.file)).filter(Boolean))].sort((a, b) => a.localeCompare(b)),
+        kind, title: spec.title, plural: spec.plural, icon: spec.icon, hint: spec.civitaiHint ?? "", folders: [...new Set(files.map((entry) => folderOf(entry.file)).filter(Boolean))].sort((a, b) => a.localeCompare(b)),
         onChange: () => background(reload().then(() => say("The download is done: it is in the list."))),
       })) }, "＋ Find on Civitai")] : []),
       keysButton(`${spec.title} Browser`, KEYS), element("button", { onclick: close }, "Close")),
@@ -697,10 +651,6 @@ async function openBrowser(node, spec, target = targetOf(node, spec)) {
     say(`Could not list the ${spec.plural}: ${error.message}`);
   }
   draw();
-  if (target?.base) { // Starts on the files that fit the model; All base models shows every one.
-    base.value = FITS;
-    draw();
-  }
   if (typeof last.tag === "string" && last.tag) { // The tags are known once the list is drawn.
     tagFilter.value = last.tag;
     if (tagFilter.value) draw();
@@ -725,4 +675,3 @@ app.registerExtension({
 });
 addPromptMenuItems("Browse", 3, (node) => (node.comfyClass === CLIP_NODE ? [{ content: "LoRAs", callback: () => openBrowser(node, BROWSERS[0], { triggers: true }) }] : []));
 
-export { openBrowser as openModelBrowser, BROWSERS, family, compareBases };

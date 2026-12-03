@@ -9,7 +9,7 @@ stops working when:
 - a node type it uses is gone or renamed;
 - a widget is renamed, removed or moved, so the saved values land in the wrong widgets (`widgets_values` is saved by position);
 - an input of the prompt the server gets is renamed or means something else;
-- a saved format changes: LoRA Stack's JSON, a seed mode's memory, a preset file;
+- a saved format changes: a seed mode's memory, a preset file;
 - the same seed gives another result: a seed mode, the wildcard picks, a resolution list.
 
 ## Rules
@@ -43,7 +43,7 @@ stops working when:
    - Accept the old name or value on loading: the node's `onConfigure`, or an extension's `beforeConfigureGraph`, which can change the
      saved workflow before ComfyUI reads it (moving links when outputs changed order, renaming a node type).
    - Keep an old node type registered as a deprecated node that does the same.
-   - Read old saved formats as well as new ones (LoRA Stack: `cleanStack` in `lora_stack.js`, `parse_stack` in `lora_stack.py`).
+   - Read old saved formats as well as new ones.
 
    Only when none of these can work is it a breaking change: a new major version, with a CHANGELOG entry that says what users must do.
 2. **What the saved workflows don't cover,** for a change named in the request or the commits since the last release

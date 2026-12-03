@@ -62,7 +62,7 @@ class VariationSeed(io.ComfyNode):
             ],
             outputs=[
                 io.Model.Output(display_name="model", tooltip="The model whose sampling starts from the blended noise: connect it to KSampler."),
-                io.String.Output(display_name="label", tooltip="For Dice Grid's label: the variation seed and strength."),
+                io.String.Output(display_name="label", tooltip="The variation seed and strength, for example for the file name of the image."),
             ],
         )
 

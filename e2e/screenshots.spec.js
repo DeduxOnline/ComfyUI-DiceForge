@@ -3,7 +3,7 @@
 const path = require("path");
 const fs = require("fs");
 const { test, expect, openComfy, addNodes, connect, setWidget, clickMenu, queueFromPage, nodeElement, writeFile } = require("./helpers");
-const { wildcardMode, rowMenu } = require("./ui-shared");
+const { wildcardMode } = require("./ui-shared");
 const { png } = require("./fixtures");
 
 const OUT = path.join(__dirname, "..", "DiceForge", "web", "docs", "images");
@@ -67,65 +67,25 @@ test.describe("README screenshots (Nodes 2.0)", () => {
     await page.locator(".dfwc").first().screenshot({ path: path.join(OUT, "wildcard_browser.png") });
   });
 
-  test("random numbers and sampler", async ({ page }) => {
-    const ids = await addNodes(page, [
-      { type: "DiceForgeRandomInt", pos: [400, 220], widgets: { min: 20, max: 40, step: 2, seed_mode: "deck" } },
-      { type: "DiceForgeRandomFloat", pos: [720, 220], widgets: { min: 4.5, max: 8, step: 0.5, seed_mode: "shuffle" } },
-      { type: "DiceForgeRandomSampler", pos: [1040, 220], widgets: { samplers: "euler, dpmpp_2m, dpmpp_2m_sde", schedulers: "normal, karras", seed_mode: "deck" } },
+  test("Random Image after a run", async ({ page, request }) => {
+    const [image, preview] = await addNodes(page, [
+      { type: "DiceForgeRandomImage", pos: [400, 220], widgets: { folder: "e2e", seed: 0, seed_mode: "deck" } },
+      { type: "PreviewImage", pos: [840, 220] },
     ]);
-    await expect(nodeElement(page, ids[2]).locator("textarea").first()).toHaveValue("euler, dpmpp_2m, dpmpp_2m_sde");
-    await shot(page, ids, "random_numbers_sampler.png");
+    await connect(page, image, 0, preview, "images");
+    await queueFromPage(page, request);
+    await expect(nodeElement(page, image).locator("img").first()).toBeVisible();
+    await shot(page, [image], "random_image.png");
   });
 
-  test("random loaders", async ({ page }) => {
-    const ids = await addNodes(page, [
-      { type: "DiceForgeRandomLora", pos: [400, 220], widgets: { folder: "style", seed_mode: "deck" } },
-      { type: "DiceForgeRandomCheckpoint", pos: [720, 220], widgets: { seed_mode: "shuffle" } },
-      { type: "DiceForgeRandomDiffusionModel", pos: [1040, 220] },
-      { type: "DiceForgeRandomVAE", pos: [1360, 220] },
-    ]);
-    await expect(nodeElement(page, ids[0])).toContainText("style");
-    await shot(page, ids, "random_loaders.png");
-  });
-
-  test("Random Image and Dice Grid after a few runs", async ({ page, request }) => {
-    const [image, grid] = await addNodes(page, [
-      { type: "DiceForgeRandomImage", pos: [400, 220], widgets: { folder: "e2e", seed: 0, control_after_generate: "increment", seed_mode: "deck" } },
-      { type: "DiceForgeGrid", pos: [840, 220], widgets: { count: 4, cell_width: 128, save: false, name: "readme", new_grid: true, legend: "Random Image, deck", numbered: false } },
-    ]);
-    await connect(page, image, 0, grid, "image");
-    await connect(page, image, 2, grid, "label");
-    for (let run = 0; run < 4; run++) {
-      await queueFromPage(page, request);
-      await setWidget(page, grid, "new_grid", false);
-    }
-    await expect(nodeElement(page, grid).locator("img").first()).toBeVisible();
-    await shot(page, [image, grid], "random_image_dice_grid.png");
-  });
-
-  test("LoRA Stack, LoRA Browser and Model info", async ({ page, request }) => {
+  test("LoRA Browser and Model info", async ({ page, request }) => {
     for (const file of ["style/ink.safetensors", "style/pony_glow.safetensors", "style/flux_film.safetensors"]) await lookUp(request, "loras", file);
-    await lookUp(request, "checkpoints", "illustrious_base.safetensors");
-    const [checkpoint, stack] = await addNodes(page, [
-      { type: "CheckpointLoaderSimple", pos: [400, 220], widgets: { ckpt_name: "illustrious_base.safetensors" } },
-      { type: "DiceForgeLoraStack", pos: [840, 220] },
-    ]);
-    await connect(page, checkpoint, 0, stack, "model");
-    await connect(page, checkpoint, 1, stack, "clip");
-    const panel = page.locator(".dfls").first();
-    await expect(panel.locator(".model")).toContainText("Illustrious", { timeout: 20_000 });
-    await panel.locator("button.add").click();
+    const [loader] = await addNodes(page, [{ type: "LoraLoader", pos: [400, 220], widgets: { lora_name: "style/ink.safetensors" } }]);
+    await clickMenu(page, loader, "DiceForge.ModelBrowser", "LoRAs");
     await page.locator(".dflb select").first().selectOption("");
     await page.waitForTimeout(800);
     await page.locator(".dflb").first().screenshot({ path: path.join(OUT, "lora_browser.png") });
-    for (const name of ["Ink", "Glow", "Film"]) await page.locator(".dflb .card", { hasText: name }).locator("button", { hasText: "+ Add" }).click();
     await page.keyboard.press("Escape");
-    await rowMenu(page, panel, 0, "Random strength: on");
-    await rowMenu(page, panel, 1, "Group A");
-    await rowMenu(page, panel, 2, "Group A");
-    await shot(page, [checkpoint, stack], "lora_stack.png");
-    await page.evaluate(() => window.app.graph.clear());
-    const [loader] = await addNodes(page, [{ type: "LoraLoader", pos: [400, 220], widgets: { lora_name: "style/ink.safetensors" } }]);
     await clickMenu(page, loader, "DiceForge.ModelInfo", "Model info");
     await expect(page.locator(".dfmi h2")).toHaveText("Ink - v2");
     await page.locator(".dfmi .stage").scrollIntoViewIfNeeded();
@@ -167,16 +127,6 @@ test.describe("README screenshots (Nodes 2.0)", () => {
     const right = Math.max(...boxes.map((box) => box.x + box.width)) + 40, bottom = Math.max(...boxes.map((box) => box.y + box.height)) + 40;
     await page.screenshot({ path: path.join(OUT, "sampler_presets.png"), clip: { x: left, y: top, width: right - left, height: bottom - top } });
     expect(right - left).toBeGreaterThan(400);
-  });
-
-  test("utility nodes", async ({ page }) => {
-    const ids = await addNodes(page, [
-      { type: "DiceForgeVAEDecodeSave", pos: [400, 220] },
-      { type: "DiceForgeLoadVAEDecodeSave", pos: [720, 220] },
-      { type: "DiceForgeLoadDiffusionModelCLIP", pos: [1040, 220], widgets: { unet_name: "flux1-dev.safetensors", clip_name1: "clip_l.safetensors" } },
-    ]);
-    await expect(nodeElement(page, ids[2])).toContainText("flux1-dev.safetensors");
-    await shot(page, ids, "utility_nodes.png");
   });
 
   test("Wildcards to Text, the Syntax guide and the prompt history", async ({ page, request }) => {

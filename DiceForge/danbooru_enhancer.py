@@ -407,6 +407,7 @@ class DanbooruTagEnhancer(io.ComfyNode):
                         "the same ones again (fixed); the last run's posts open in a window from the node.",
             search_aliases=["danbooru", "e621", "tag enhancer", "prompt enhancer", "booru", "tags", "enhance prompt", "random post"],
             is_output_node=True, # Runs (and shows its posts) also with nothing connected.
+            is_deprecated=True, # Hidden from the node library for now: a deprecated node stays out of it and still runs in saved workflows.
             inputs=[
                 io.String.Input("tags", multiline=True, default="1girl, hatsune miku",
                                 tooltip="The tags to find posts with (or connect positive_text of CLIP Dual Text Encode). Wildcards and {a|b} choices are "

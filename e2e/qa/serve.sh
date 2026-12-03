@@ -6,7 +6,7 @@ cd "$(dirname "$0")/.."
 PORT="${DICEFORGE_E2E_PORT:-8199}"
 LOG=qa/out/server.log
 PID=qa/out/server.pid
-ready() { curl -sf -o /dev/null "http://127.0.0.1:$PORT/object_info/DiceForgeLoraStack"; }
+ready() { curl -sf -o /dev/null "http://127.0.0.1:$PORT/object_info/DiceForgeCLIPDualTextEncode"; }
 
 case "${1:-start}" in
   start)

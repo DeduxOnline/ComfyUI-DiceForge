@@ -5,21 +5,15 @@ const path = require("path");
 const { test, expect, runPrompt, shown, basePath, writeFile } = require("./helpers");
 const { MODELS, DOWNLOADS } = require("./fixtures");
 
-const NODES = ["DiceForgeSDXLResolutionList", "DiceForgeResolutionSelector", "DiceForgeCLIPDualTextEncode", "DiceForgeWildcardsToText", "DiceForgeRandomInt", "DiceForgeRandomFloat",
-  "DiceForgeRandomLora", "DiceForgeRandomCheckpoint", "DiceForgeRandomDiffusionModel", "DiceForgeRandomImage", "DiceForgeGrid", "DiceForgeRandomSampler",
-  "DiceForgeRandomVAE", "DiceForgeLoadVAEDecodeSave", "DiceForgeVAEDecodeSave", "DiceForgeLoadDiffusionModelCLIP", "DiceForgeLoraStack", "DiceForgeXYPlot", "DiceForgeVariationSeed", "DiceForgeHiresUpscale", "DiceForgeDanbooruEnhancer"];
+const NODES = ["DiceForgeSDXLResolutionList", "DiceForgeResolutionSelector", "DiceForgeCLIPDualTextEncode", "DiceForgeWildcardsToText", "DiceForgeRandomImage",
+  "DiceForgeVariationSeed", "DiceForgeDanbooruEnhancer"];
 const clip = (positive, negative = "", { seed = 0, mode = "random" } = {}) => ({
   1: { class_type: "DiceForgeCLIPDualTextEncode", inputs: { positive, negative, seed, seed_mode: mode, trim: true } },
   2: { class_type: "PreviewAny", inputs: { source: ["1", 3] } },
   3: { class_type: "PreviewAny", inputs: { source: ["1", 4] } },
 });
-const randomInt = (inputs) => ({
-  1: { class_type: "DiceForgeRandomInt", inputs: { min: 1, max: 5, step: 1, seed: 0, seed_mode: "random", ...inputs } },
-  2: { class_type: "PreviewAny", inputs: { source: ["1", 0] } },
-});
-const pixelSpace = { 10: { class_type: "EmptyImage", inputs: { width: 64, height: 48, batch_size: 2, color: 0xff0000 } }, 11: { class_type: "VAELoader", inputs: { vae_name: "pixel_space" } },
-  12: { class_type: "VAEEncode", inputs: { pixels: ["10", 0], vae: ["11", 0] } } };
-const outputFiles = (subfolder, prefix) => fs.readdirSync(basePath("output", subfolder)).filter((name) => name.startsWith(prefix));
+const choice = ({ seed = 0, mode = "random", from = 1, to = 5 } = {}) =>
+  clip(`{${Array.from({ length: to - from + 1 }, (_, index) => from + index).join("|")}}`, "", { seed, mode });
 
 test.describe("@api workflows and routes", () => {
   test("ComfyUI loads every DiceForge node", async ({ request }) => {
@@ -82,12 +76,12 @@ test.describe("@api workflows and routes", () => {
   test("shuffle remembers between runs on the server, and a seed that came before gives its value again", async ({ request }) => {
     const values = [];
     for (const seed of [901, 47, 3, 1999, 650]) { // Any new seeds (randomize): a whole round without repeats.
-      const result = await runPrompt(request, randomInt({ seed, seed_mode: "shuffle" }));
+      const result = await runPrompt(request, choice({ seed, mode: "shuffle" }));
       expect(result.cached).not.toContain("1");
       values.push(shown(result, "2"));
     }
     expect([...values].sort()).toEqual(["1", "2", "3", "4", "5"]);
-    const again = await runPrompt(request, randomInt({ seed: 3, seed_mode: "shuffle" }));
+    const again = await runPrompt(request, choice({ seed: 3, mode: "shuffle" }));
     expect(shown(again, "2")).toBe(values[2]);
   });
 
@@ -137,44 +131,6 @@ test.describe("@api workflows and routes", () => {
     expect(again.outputs["1"].dice_forge_last_size).toEqual(first.outputs["1"].dice_forge_last_size);
   });
 
-  test("VAE Decode + Save and Load VAE + Decode + Save write PNG files with the workflow", async ({ request }) => {
-    let result = await runPrompt(request, { ...pixelSpace, 1: { class_type: "DiceForgeVAEDecodeSave", inputs: { samples: ["12", 0], vae: ["11", 0], filename_prefix: "e2e/vds_%width%x%height%" } } });
-    expect(result.status).toBe("success");
-    expect(result.outputs["1"].images.map((image) => image.filename)).toEqual(["vds_64x48_00001_.png", "vds_64x48_00002_.png"]);
-    const png = fs.readFileSync(basePath("output", "e2e", "vds_64x48_00001_.png"));
-    expect(png.includes(Buffer.from("workflow"))).toBe(true);
-    expect(png.includes(Buffer.from("diceforge_e2e"))).toBe(true);
-    result = await runPrompt(request, { ...pixelSpace, 1: { class_type: "DiceForgeLoadVAEDecodeSave", inputs: { samples: ["12", 0], vae_name: "pixel_space", filename_prefix: "e2e/load_vds" } } });
-    expect(result.status).toBe("success");
-    expect(outputFiles("e2e", "load_vds_")).toHaveLength(2);
-    // image_output: Preview shows without saving, Hide&Save saves without showing, Hide does neither; the vae output feeds the next nodes.
-    result = await runPrompt(request, { ...pixelSpace, 1: { class_type: "DiceForgeVAEDecodeSave", inputs: { samples: ["12", 0], vae: ["11", 0], filename_prefix: "e2e/io_preview", image_output: "Preview" } } });
-    expect(result.outputs["1"].images.every((image) => image.type === "temp")).toBe(true);
-    expect(outputFiles("e2e", "io_preview")).toHaveLength(0);
-    result = await runPrompt(request, { ...pixelSpace, 1: { class_type: "DiceForgeLoadVAEDecodeSave", inputs: { samples: ["12", 0], vae_name: "pixel_space", filename_prefix: "e2e/io_quiet", image_output: "Hide&Save" } } });
-    expect(result.status).toBe("success");
-    expect(result.outputs["1"]?.images ?? []).toHaveLength(0);
-    expect(outputFiles("e2e", "io_quiet")).toHaveLength(2);
-    result = await runPrompt(request, { ...pixelSpace,
-      1: { class_type: "DiceForgeLoadVAEDecodeSave", inputs: { samples: ["12", 0], vae_name: "pixel_space", filename_prefix: "e2e/io_hidden", image_output: "Hide" } },
-      2: { class_type: "VAEEncode", inputs: { pixels: ["1", 0], vae: ["1", 1] } }, // The loaded VAE, passed on.
-      3: { class_type: "DiceForgeVAEDecodeSave", inputs: { samples: ["2", 0], vae: ["1", 1], filename_prefix: "e2e/io_again_%width%x%height%" } } });
-    expect(result.status).toBe("success");
-    expect(outputFiles("e2e", "io_hidden")).toHaveLength(0);
-    expect(outputFiles("e2e", "io_again_64x48")).toHaveLength(2);
-    expect((await request.post("/prompt", { data: { prompt: { ...pixelSpace, 1: { class_type: "DiceForgeVAEDecodeSave", inputs: { samples: ["12", 0], vae: ["11", 0], filename_prefix: "x", image_output: "Sideways" } } } } })).status()).toBe(400);
-  });
-
-  test("Dice Grid collects runs and saves the finished grid", async ({ request }) => {
-    const grid = (label) => ({ 1: { class_type: "EmptyImage", inputs: { width: 64, height: 64, batch_size: 1, color: 0x3366cc } },
-      2: { class_type: "DiceForgeGrid", inputs: { image: ["1", 0], label, count: 3, columns: 0, cell_width: 64, save: true, filename_prefix: "e2e/grid", name: "e2e", new_grid: false, legend: "E2E grid", legend_position: "top", numbered: false } },
-      3: { class_type: "PreviewAny", inputs: { source: ["2", 1] } } });
-    const cells = [];
-    for (const label of ["a", "b", "c"]) cells.push(shown(await runPrompt(request, grid(label)), "3"));
-    expect(cells).toEqual(["1", "2", "3"]);
-    expect(outputFiles("e2e", "grid_")).toHaveLength(1);
-  });
-
   test("Random Image loads the images of a folder like Load Image", async ({ request }) => {
     const names = [];
     for (let seed = 0; seed < 2; seed++) {
@@ -184,40 +140,6 @@ test.describe("@api workflows and routes", () => {
       names.push(`${shown(result, "2")}:${shown(result, "4")}`);
     }
     expect(names.sort()).toEqual(["e2e/blue.png:16", "e2e/red.png:32"]);
-  });
-
-  test("Random Sampler's outputs are accepted by KSampler's lists", async ({ request }) => {
-    const result = await runPrompt(request, { 1: { class_type: "DiceForgeRandomSampler", inputs: { samplers: "euler", schedulers: "karras", seed: 0, seed_mode: "random" } },
-      2: { class_type: "KSampler", inputs: { sampler_name: ["1", 0], scheduler: ["1", 1], seed: 0, steps: 1, cfg: 1, denoise: 1 } },
-      3: { class_type: "PreviewAny", inputs: { source: ["2", 0] } } });
-    const errors = result.rejected.node_errors["2"].errors.map((error) => `${error.type} ${error.extra_info?.input_name ?? ""}`);
-    expect(errors.join()).toContain("required_input_missing model"); // No model in this test: only the links are checked.
-    expect(errors.join()).not.toContain("return_type_mismatch");
-  });
-
-  test("XY Plot: KSampler takes its outputs; each index is one cell, and Dice Grid finishes the grid after the last", async ({ request }) => {
-    const xy = (index) => ({ index, x_type: "cfg", x_values: "4, 5", y_type: "sampler", y_values: "euler, dpmpp_2m", seed: 3, steps: 2, cfg: 6, sampler_name: "euler",
-      scheduler: "normal", denoise: 1, lora_name: "None", lora_strength: 1 });
-    const linked = await runPrompt(request, { 1: { class_type: "DiceForgeXYPlot", inputs: xy(0) },
-      2: { class_type: "KSampler", inputs: { seed: ["1", 2], steps: ["1", 3], cfg: ["1", 4], sampler_name: ["1", 5], scheduler: ["1", 6], denoise: ["1", 7] } },
-      3: { class_type: "PreviewAny", inputs: { source: ["2", 0] } } });
-    const errors = linked.rejected.node_errors["2"].errors.map((error) => `${error.type} ${error.extra_info?.input_name ?? ""}`);
-    expect(errors.join()).toContain("required_input_missing model"); // No model here: only the links are checked.
-    expect(errors.join()).not.toContain("return_type_mismatch");
-    const grid = (index) => ({ 1: { class_type: "DiceForgeXYPlot", inputs: xy(index) }, 2: { class_type: "EmptyImage", inputs: { width: 64, height: 64, batch_size: 1, color: 0x33cc66 } },
-      3: { class_type: "DiceForgeGrid", inputs: { image: ["2", 0], label: ["1", 8], row_label: ["1", 9], count: ["1", 10], columns: ["1", 11], new_grid: ["1", 12], cell_width: 64, save: true,
-        filename_prefix: "e2e/xy", name: "xy", legend: "", legend_position: "top", numbered: false } },
-      4: { class_type: "PreviewAny", inputs: { source: ["1", 8] } }, 5: { class_type: "PreviewAny", inputs: { source: ["3", 1] } } });
-    const runs = [];
-    for (let index = 0; index < 4; index++) {
-      const result = await runPrompt(request, grid(index));
-      expect(result.status).toBe("success");
-      runs.push(`${shown(result, "4")}=${shown(result, "5")}`);
-    }
-    expect(runs).toEqual(["CFG 4=1", "CFG 5=2", "CFG 4=3", "CFG 5=4"]);
-    expect(outputFiles("e2e", "xy_")).toHaveLength(1);
-    const bad = await runPrompt(request, { 1: { class_type: "DiceForgeXYPlot", inputs: { ...xy(0), x_values: "4, x" } }, 2: { class_type: "PreviewAny", inputs: { source: ["1", 8] } } });
-    expect(JSON.stringify(bad.rejected ?? bad.error)).toContain("not a number");
   });
 
   test("Wildcards to Text fills in a prompt from the seed, as CLIP Dual Text Encode does", async ({ request }) => {
@@ -234,35 +156,16 @@ test.describe("@api workflows and routes", () => {
     }
   });
 
-  test("Variation Seed's model goes to KSampler and its label to Dice Grid", async ({ request }) => {
+  test("Variation Seed's model goes to KSampler and its label is text", async ({ request }) => {
     const result = await runPrompt(request, {
       1: { class_type: "DiceForgeVariationSeed", inputs: { variation_seed: 3, variation_strength: 0.1 } },
       2: { class_type: "KSampler", inputs: { model: ["1", 0], seed: 0, steps: 1, cfg: 1, sampler_name: "euler", scheduler: "normal", denoise: 1 } },
-      3: { class_type: "EmptyImage", inputs: { width: 64, height: 64, batch_size: 1, color: 0 } },
-      4: { class_type: "DiceForgeGrid", inputs: { image: ["3", 0], label: ["1", 1], count: 0, columns: 0, cell_width: 64, save: false, filename_prefix: "e2e/var", name: "var",
-        new_grid: false, legend: "", legend_position: "top", numbered: false } },
+      4: { class_type: "PreviewAny", inputs: { source: ["1", 1] } },
       5: { class_type: "PreviewAny", inputs: { source: ["2", 0] } },
     });
     const errors = Object.values(result.rejected.node_errors).flatMap((node) => node.errors.map((error) => `${error.type} ${error.extra_info?.input_name ?? ""}`));
     expect(errors.join()).toContain("required_input_missing model"); // No checkpoint here: only the links are checked.
     expect(errors.join()).not.toContain("return_type_mismatch");
-  });
-
-  test("HiresFix (Load VAE) rescales the image, encodes it with the VAE from its list and passes both on", async ({ request }) => {
-    const result = await runPrompt(request, {
-      1: { class_type: "EmptyImage", inputs: { width: 64, height: 48, batch_size: 1, color: 0x3366cc } },
-      2: { class_type: "DiceForgeHiresUpscale", inputs: { image: ["1", 0], model_name: "None", rescale_after_model: true, rescale_method: "lanczos", rescale: "by percentage",
-        "rescale.percent": 200, crop: "disabled", vae_name: "pixel_space", image_output: "Preview", filename_prefix: "e2e/hires" } },
-      3: { class_type: "GetImageSize", inputs: { image: ["2", 0] } },
-      4: { class_type: "PreviewAny", inputs: { source: ["3", 0] } },
-      5: { class_type: "PreviewAny", inputs: { source: ["3", 1] } },
-      6: { class_type: "VAEDecode", inputs: { samples: ["2", 1], vae: ["2", 2] } },
-      7: { class_type: "GetImageSize", inputs: { image: ["6", 0] } },
-      8: { class_type: "PreviewAny", inputs: { source: ["7", 0] } },
-    });
-    expect(result.status, result.error).toBe("success");
-    expect([shown(result, "4"), shown(result, "5"), shown(result, "8")]).toEqual(["128", "96", "128"]); // 200%, and the latent decodes back to that size.
-    expect(result.outputs["2"].images).toHaveLength(1); // Preview: shown on the node.
   });
 
   test("Danbooru Tag Enhancer adds the tags of a Danbooru post (a general one) to the prompt, and fixed mode takes the post of post_ids", async ({ request }) => {
@@ -397,8 +300,8 @@ test.describe("@api workflows and routes", () => {
     expect(fs.existsSync(loras("e2e_civitai", "neon_glow_v1.preview.png"))).toBe(true);
     const card = (await (await request.get("/diceforge/model-browser?kind=loras")).json()).files.find((entry) => entry.file.replace(/\\/g, "/") === "e2e_civitai/neon_glow_v1.safetensors");
     expect(card).toMatchObject({ found: true, checked: true, preview: true, name: "Neon - v1", base_model: "SDXL 1.0", trigger_words: ["neon glow"] });
-    const loraNode = await (await request.get("/object_info/DiceForgeRandomLora")).json(); // ComfyUI's lists have it, without a restart.
-    expect(JSON.stringify(loraNode.DiceForgeRandomLora.input)).toContain("e2e_civitai");
+    const loraNode = await (await request.get("/object_info/LoraLoader")).json(); // ComfyUI's lists have it, without a restart.
+    expect(JSON.stringify(loraNode.LoraLoader.input)).toContain("e2e_civitai");
     expect((await request.post("/diceforge/civitai/download", { data: { version_id: 502, folder: "e2e_civitai" } })).status()).toBe(409);
     const renamed = await (await request.post("/diceforge/models/rename", { data: { kind: "loras", file: "e2e_civitai/neon_glow_v1.safetensors", to: "e2e_civitai_moved/neon" } })).json();
     expect(renamed).toEqual({ renamed: "e2e_civitai/neon_glow_v1.safetensors", to: "e2e_civitai_moved/neon.safetensors" });
@@ -428,15 +331,5 @@ test.describe("@api workflows and routes", () => {
       expect(fs.existsSync(basePath("models", kind, "e2e_civitai"))).toBe(false);
     }
     expect((await request.post("/diceforge/civitai/download", { data: { kind: "checkpoints", version_id: 501 } })).status()).toBe(400); // A LoRA is no checkpoint.
-  });
-
-  test("LoRA Stack presets are saved as files and listed", async ({ request }) => {
-    const stack = { rows: [{ lora: "style/ink.safetensors", strength: 0.8, random: true, min: 0.5, max: 0.9 }], groups: {}, separate_clip: false };
-    expect((await request.post("/diceforge/lora-presets", { data: { name: "e2e set", stack } })).ok()).toBe(true);
-    expect(fs.existsSync(basePath("user", "DiceForge", "lora_presets", "e2e set.json"))).toBe(true);
-    const listing = await (await request.get("/diceforge/lora-presets")).json();
-    expect(listing.presets.map((preset) => preset.name)).toContain("e2e set");
-    expect((await request.post("/diceforge/lora-presets", { data: { name: "e2e set", stack } })).status()).toBe(409);
-    expect((await request.delete("/diceforge/lora-presets?name=e2e%20set")).ok()).toBe(true);
   });
 });

@@ -1,29 +1,18 @@
 # Invariants of the other DiceForge nodes on generated inputs: resolution sizes (both nodes, every group, rescale mode, multiple and seed mode),
-# Random Int / Float / Sampler, the random loaders, LoRA Stack (junk stack data, strengths, groups, trigger words), Dice Grid layouts, and the
-# file names that must never leave their folder (model info, presets, wildcards).
-import itertools
+# and the file names that must never leave their folder (model info, wildcards).
 import json
 import math
 import os
-import random
-from collections import Counter
 import nodes
-import numpy as np
 import pytest
 from aiohttp import web
-from hypothesis import assume, example, given, settings, strategies as st
-from DiceForge import dice_grid, lora_stack, model_info, wildcards_api
-from DiceForge.lora_stack import LoraStack, group_pick, parse_stack, preset_path, row_strength
-from DiceForge.random_float import RandomFloatSeedModes as RandomFloat
-from DiceForge.random_int import RandomIntSeedModes as RandomInt
-from DiceForge.random_lora import RandomLoraLoader
-from DiceForge.random_sampler import SAMPLERS, SCHEDULERS, RandomSampler
+from hypothesis import example, given, settings, strategies as st
+from DiceForge import model_info, wildcards_api
 from DiceForge.resolution_selector_random_latent import ASPECT_RATIOS
 from DiceForge.resolution_selector_random_latent import RANDOM_LISTED as SELECTOR_LISTED
 from DiceForge.resolution_selector_random_latent import ResolutionSelectorRandomLatent as Selector
 from DiceForge.sdxl_resolution_list_latent import (BY_PERCENTAGE, HIGH_RES, RANDOM_LISTED, STANDARD, TO_LONGEST_SIDE,
                                                    TO_WIDTH_HEIGHT, SDXLResolutionListLatent as SDXL)
-from DiceForge.seed_modes import DeckPicker
 scaled = lambda count: max(1, count * settings.default.max_examples // 200) # Explicit budgets follow the profile (thorough: 15 times).
 
 SEED_MODES = ["random", "deck", "shuffle", "balanced", "sequential"]
@@ -169,188 +158,7 @@ def test_deck_and_sequential_go_through_the_whole_list(group, first, latents):
         assert sorted(dealt) == sorted(sizes)
 
 
-# Random Int / Float / Sampler.
-@settings(max_examples=scaled(300))
-@given(low=st.integers(-2 ** 64, 2 ** 64), high=st.integers(-2 ** 64, 2 ** 64), step=st.one_of(st.integers(1, 10), st.integers(1, 2 ** 64)), seed=seeds,
-       mode=st.sampled_from(SEED_MODES))
-def test_random_int_is_in_range_and_on_the_step(low, high, step, seed, mode):
-    value = RandomInt.execute(low, high, step, seed, mode).result[0]
-    bottom, top = sorted((low, high))
-    assert isinstance(value, int) and bottom <= value <= top and (value - bottom) % step == 0
-
-
-@given(low=st.integers(-50, 50), span=st.integers(0, 30), step=st.integers(1, 4), first=st.integers(0, 10 ** 6))
-def test_random_int_deck_and_sequential_cover_every_value(low, span, step, first):
-    values = list(range(low, low + span + 1, step))
-    for mode in ("deck", "sequential"):
-        start = first * len(values)
-        assert sorted(RandomInt.execute(low, low + span, step, seed, mode).result[0] for seed in range(start, start + len(values))) == values
-
-
-@settings(max_examples=scaled(300))
-@given(low=st.floats(-1e9, 1e9), high=st.floats(-1e9, 1e9), step=st.one_of(st.just(0.0), st.floats(1e-6, 1e9)), parts=st.integers(2, 1000), seed=seeds,
-       mode=st.sampled_from(SEED_MODES))
-@example(low=0.0, high=1.0, step=0.1, parts=10, seed=10, mode="sequential")
-@example(low=0.1, high=0.7, step=0.2, parts=10, seed=3, mode="sequential")
-def test_random_float_is_in_range_and_on_the_step(low, high, step, parts, seed, mode):
-    value = RandomFloat.execute(low, high, step, seed, mode, parts).result[0]
-    bottom, top = sorted((low, high))
-    tolerance = 1e-9 * max(1.0, abs(bottom), abs(top))
-    assert isinstance(value, float) and math.isfinite(value)
-    assert bottom - tolerance <= value <= top + tolerance, (value, bottom, top)
-    if step > 0:
-        nearest = bottom + round((value - bottom) / step) * step
-        assert abs(value - nearest) <= 1e-10 + tolerance # On the step grid, give or take the rounding to 10 decimals.
-
-
-@given(samplers=st.lists(st.sampled_from(SAMPLERS), min_size=1, max_size=6), schedulers=st.lists(st.sampled_from(SCHEDULERS), min_size=1, max_size=4),
-       joins=st.sampled_from([", ", ",", "\n", " ,\n "]), seed=seeds, mode=st.sampled_from(SEED_MODES))
-def test_random_sampler_picks_a_listed_pair(samplers, schedulers, joins, seed, mode):
-    sampler, scheduler, label, *_ = RandomSampler.execute(joins.join(samplers), joins.join(schedulers), seed, mode).result
-    assert sampler in samplers and scheduler in schedulers and label == f"{sampler} / {scheduler}"
-
-
-@given(text=st.text(max_size=40), seed=seeds)
-def test_random_sampler_with_any_text_picks_a_real_sampler_or_says_why(text, seed):
-    try:
-        sampler, scheduler, *_ = RandomSampler.execute(text, "*", seed, "random").result
-    except ValueError as error:
-        assert "Random Sampler" in str(error)
-        return
-    assert sampler in SAMPLERS and scheduler in SCHEDULERS
-
-
-def test_random_sampler_deck_goes_through_every_pair():
-    pairs = {RandomSampler.execute("euler, dpmpp_2m, ddim", "normal, karras", seed, "deck").result[2] for seed in range(6)}
-    assert len(pairs) == 6
-
-
-@settings(max_examples=scaled(60))
-@given(names=st.lists(st.text(alphabet="abcxyz", min_size=1, max_size=5), min_size=1, max_size=6, unique=True),
-       folders=st.lists(st.sampled_from(["", "a/", "a/b/", "c/"]), min_size=6, max_size=6), seed=seeds, mode=st.sampled_from(SEED_MODES), include_none=st.booleans())
-def test_random_lora_picks_a_file_of_the_folder(names, folders, seed, mode, include_none, models, monkeypatch):
-    monkeypatch.setattr(RandomLoraLoader.loader, "load_lora", lambda model, clip, name, sm, sc: (model, clip))
-    for existing in list((models.root / "loras").rglob("*.safetensors")):
-        existing.unlink() # The model folder lives for the whole test: start each example empty.
-    files = [folders[index] + name + ".safetensors" for index, name in enumerate(names)]
-    for name in files:
-        models("loras", name)
-    for folder in ("(all)", "a", "a/b", "c"):
-        inside = [name for name in files if folder == "(all)" or name.startswith(folder + "/")]
-        if not inside:
-            with pytest.raises(ValueError, match="No LoRA files"):
-                RandomLoraLoader.execute("model", folder, 1.0, 1.0, seed, mode, include_none, None)
-            continue
-        name = RandomLoraLoader.execute("model", folder, 1.0, 1.0, seed, mode, include_none, None).result[2]
-        assert name in inside or (include_none and name == "")
-
-
-# LoRA Stack: any stack data is parsed or refused with a clear error, strengths stay in their range on the 0.05 grid, groups use min to max rows.
-junk = st.recursive(st.one_of(st.none(), st.booleans(), st.integers(), st.floats(allow_nan=False), st.text(max_size=8)),
-                    lambda children: st.one_of(st.lists(children, max_size=4), st.dictionaries(st.text(max_size=8), children, max_size=4)), max_leaves=12)
-row_junk = st.fixed_dictionaries({}, optional={"lora": st.one_of(st.text(max_size=6), st.integers(), st.none()), "on": junk, "strength": junk, "clip": junk,
-                                               "random": junk, "min": junk, "max": junk, "group": st.one_of(st.sampled_from(["", "A", "B", "Z"]), junk),
-                                               "triggers": st.one_of(st.sampled_from(["all", "none", "custom"]), junk), "trigger_words": junk})
-stack_junk = st.one_of(junk, st.fixed_dictionaries({}, optional={"rows": st.one_of(junk, st.lists(st.one_of(row_junk, junk), max_size=5)),
-                                                                 "groups": st.one_of(junk, st.dictionaries(st.sampled_from(["A", "B", "Z"]), junk)),
-                                                                 "separate_clip": junk}))
-
-
-@settings(max_examples=scaled(400))
-@given(data=stack_junk, seed=seeds, mode=st.sampled_from(SEED_MODES))
-def test_any_stack_data_runs_or_fails_with_a_clear_error(data, seed, mode, models, monkeypatch):
-    models("loras", "a.safetensors")
-    monkeypatch.setattr(lora_stack.comfy.sd, "load_lora_for_models", lambda model, clip, lora, sm, sc, lora_metadata=None: (model, clip))
-    monkeypatch.setattr(LoraStack, "load", classmethod(lambda cls, path: ({}, {})))
-    text = json.dumps(data)
-    try:
-        model, clip, triggers, info = LoraStack.execute([], text, seed, mode, []).result
-    except ValueError as error:
-        assert str(error).startswith("LoRA Stack")
-        return
-    assert isinstance(triggers, str) and isinstance(info, str)
-
-
-@given(text=st.text(max_size=30))
-def test_any_text_as_stack_data_is_parsed_or_refused_clearly(text):
-    try:
-        rows, groups, separate = parse_stack(text)
-    except ValueError as error:
-        assert str(error).startswith("LoRA Stack")
-        return
-    assert isinstance(rows, list) and isinstance(groups, dict) and isinstance(separate, bool)
-    assert all(isinstance(row, dict) and isinstance(row["lora"], str) and row["lora"] for row in rows)
-
-
-strengths = st.integers(-400, 400).map(lambda k: round(k * 0.05, 2))
-
-
-@given(low=strengths, high=strengths, seed=seeds, mode=st.sampled_from(SEED_MODES))
-def test_random_strength_stays_in_range_on_the_grid(low, high, seed, mode):
-    from DiceForge.seed_modes import make_picker
-    value = row_strength({"lora": "x", "random": True, "min": low, "max": high}, make_picker(mode, seed), seed)
-    bottom, top = sorted((low, high))
-    assert bottom - 1e-9 <= value <= top + 1e-9
-    assert abs((value - bottom) / 0.05 - round((value - bottom) / 0.05)) < 1e-6
-
-
-@given(low=strengths, span=st.integers(0, 59), reverse=st.booleans(), first=st.integers(0, 10 ** 6))
-def test_random_strength_deck_deals_every_value(low, span, reverse, first):
-    bottom, top = low, round(low + span * 0.05, 2)
-    low, high = (top, bottom) if reverse else (bottom, top) # min above max still works.
-    count = span + 1
-    start = first * count
-    dealt = sorted(row_strength({"lora": "x", "random": True, "min": low, "max": high}, DeckPicker(random.Random(seed), seed, {}), seed) for seed in range(start, start + count))
-    assert dealt == [round(bottom + index * 0.05, 4) for index in range(count)]
-
-
-@given(size=st.integers(0, 8), low=st.one_of(st.integers(-3, 10), st.none(), st.text(max_size=2)), high=st.one_of(st.integers(-3, 10), st.none(), st.text(max_size=2)),
-       seed=seeds, mode=st.sampled_from(SEED_MODES))
-def test_group_uses_min_to_max_different_rows(size, low, high, seed, mode):
-    from DiceForge.seed_modes import make_picker
-    rows = [{"lora": f"r{index}"} for index in range(size)]
-    chosen = group_pick("A", rows, {"min": low, "max": high}, make_picker(mode, seed), seed)
-    assert len({row["lora"] for row in chosen}) == len(chosen) and all(row in rows for row in chosen)
-    floor = max(0, int(lora_stack.number(low, 1))) # Numbers in text count ("2"), anything else is the default.
-    ceiling = max(floor, int(lora_stack.number(high, floor)))
-    assert min(floor, size) <= len(chosen) <= min(ceiling, size)
-    assert [rows.index(row) for row in chosen] == sorted(rows.index(row) for row in chosen) # Stack order kept.
-
-
-def test_a_huge_group_is_refused_quickly():
-    import time
-    rows = [{"lora": f"r{index}"} for index in range(40)]
-    started = time.perf_counter()
-    with pytest.raises(ValueError, match="too many combinations"):
-        group_pick("A", rows, {"min": 0, "max": 40}, None, 0)
-    assert time.perf_counter() - started < 2 # Counted, not listed: 2^40 combinations would never finish.
-
-
-# Dice Grid: any labels (long words, emoji, other scripts, line breaks), any count of cells and columns: an image with every cell inside it.
-labels = st.text(max_size=60)
-
-
-@settings(max_examples=scaled(60))
-@given(cells=st.lists(st.tuples(labels, st.one_of(st.just(""), st.text(max_size=12)), st.integers(16, 96)), min_size=1, max_size=9), columns=st.integers(0, 5),
-       cell_width=st.integers(32, 160), legend=st.text(max_size=80), position=st.sampled_from(dice_grid.LEGEND_POSITIONS), numbered=st.booleans())
-def test_grid_renders_any_labels(cells, columns, cell_width, legend, position, numbered):
-    from PIL import Image
-    items = [{"label": label, "row": row, "image": Image.new("RGB", (cell_width, height), (200, 10, 10))} for label, row, height in cells]
-    grid = dice_grid.render(items, columns, cell_width, legend, position, numbered)
-    assert grid.mode == "RGB" and grid.width >= cell_width and grid.height >= max(height for _, _, height in cells)
-    red = int(np.all(np.asarray(grid) == (200, 10, 10), axis=-1).sum())
-    distinct = {(row, label) for label, row, _ in cells} if any(row for _, row, _ in cells) else None
-    if distinct is None:
-        assert red >= sum(cell_width * height for _, _, height in cells) * 0.95 # Every cell is in the grid (text may cover a few pixels).
-
-
-@given(label=st.text(max_size=80))
-def test_clean_label_never_fails(label):
-    cleaned = dice_grid.clean_label(label)
-    assert isinstance(cleaned, str) and "/" not in cleaned.rsplit("/", 1)[-1] and len(cleaned) <= len(label)
-
-
-# Names from the browser or a preset never reach outside their folder.
+# Names from the browser never reach outside their folder.
 @given(name=st.text(max_size=40))
 @example(name="../../x")
 @example(name="..")
@@ -368,18 +176,6 @@ def test_model_info_files_stay_in_their_folder(name):
             assert "\x00" in name # Only a NUL byte, which no file name has.
             continue
         assert path.startswith(root + os.sep)
-
-
-@given(name=st.text(max_size=40))
-@example(name="../evil")
-@example(name=".hidden")
-@example(name="a\\..\\b")
-def test_preset_files_stay_in_their_folder(name):
-    try:
-        clean, path = preset_path(name)
-    except web.HTTPBadRequest:
-        return
-    assert os.path.dirname(path) == lora_stack.PRESET_FOLDER and not clean.startswith(".") and "/" not in clean and "\\" not in clean
 
 
 @given(name=st.text(max_size=40))

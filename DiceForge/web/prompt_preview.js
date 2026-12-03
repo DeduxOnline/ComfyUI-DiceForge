@@ -4,7 +4,7 @@ import { addStyleOnce, asking, element } from "./dom.js";
 import { addPromptMenuItems, setField } from "./wildcards.js";
 
 // Prompt history of CLIP Dual Text Encode (a window, from the node's right-click menu): the last runs' prompts as encoded (20, plus the pinned ones), newest first,
-// each with the images its run made (Save Image, Preview Image, VAE Decode + Save... in the same workflow). From an entry: ↺ Seed puts back its
+// each with the images its run made (Save Image, Preview Image... in the same workflow). From an entry: ↺ Seed puts back its
 // prompts, seed and mode (with control after generate on fixed), so the next run gives the same prompts again; Use text puts the prompts as encoded
 // in the fields, every choice made; 📌 keeps it past the 20; ✕ removes it. The history is kept in the node's properties, so it travels with the workflow, but not into the images a run makes (withoutRunData).
 const NODE_TYPE = "DiceForgeCLIPDualTextEncode";

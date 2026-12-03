@@ -7,7 +7,7 @@
 [![Vulnerabilities](https://sonarcloud.io/api/project_badges/measure?project=DeduxOnline_ComfyUI-DiceForge&token=5ba0aa0425a57e69209e90956cf4d0d507626169&metric=vulnerabilities)](https://sonarcloud.io/summary/new_code?id=DeduxOnline_ComfyUI-DiceForge)
 [![Duplicated lines](https://sonarcloud.io/api/project_badges/measure?project=DeduxOnline_ComfyUI-DiceForge&token=5ba0aa0425a57e69209e90956cf4d0d507626169&metric=duplicated_lines_density)](https://sonarcloud.io/summary/new_code?id=DeduxOnline_ComfyUI-DiceForge)
 
-**Controlled randomness for ComfyUI.** Every random pick in these nodes (a prompt choice, a wildcard line, an image size, a number, a LoRA) follows a *seed mode* you choose. Plain random repeats itself: roll 5 skies 5 times and you get about 3 different ones. DiceForge can deal them like cards, shuffle them like a playlist, balance the odds like a game, go through every combination, or change one detail at a time.
+**Controlled randomness for ComfyUI.** Every random pick in these nodes (a prompt choice, a wildcard line, an image size, an input image) follows a *seed mode* you choose. Plain random repeats itself: roll 5 skies 5 times and you get about 3 different ones. DiceForge can deal them like cards, shuffle them like a playlist, balance the odds like a game, go through every combination, or change one detail at a time.
 
 | Seed mode | What it does |
 |---|---|
@@ -15,24 +15,23 @@
 | `deck` | The seed deals from a shuffled deck: with *increment*, every option comes once per round. |
 | `shuffle` | Like shuffle in a music player: remembers what came up and picks from the rest with each new seed. |
 | `balanced` | Like pseudo-random odds in games: repeats are rare but possible, nothing waits too long. |
-| `sequential` | The seed is the position in the list: seeds 0, 1, 2… in order (sizes, numbers, files). |
+| `sequential` | The seed is the position in the list: seeds 0, 1, 2… in order (sizes, files). |
 | `combinations` | Seeds 0, 1, 2… go through every combination of the whole prompt (prompts). |
 | `mutate` | Keeps the last prompt and changes one choice per run (prompts). |
 
-Every mode gives the same result for the same seed, so an image can be made again from its seed. The remembering modes (`shuffle`, `balanced`, `mutate`) keep their memory in a small file, so they continue after a restart; a new seed (*increment* or *randomize*) moves them on, and a seed that came before gives its result again. Details: [seed modes for prompts](#seed-modes), [seed modes for sizes and numbers](#seed-modes-for-sizes), [memory file](#memory-file).
+Every mode gives the same result for the same seed, so an image can be made again from its seed. The remembering modes (`shuffle`, `balanced`, `mutate`) keep their memory in a small file, so they continue after a restart; a new seed (*increment* or *randomize*) moves them on, and a seed that came before gives its result again. Details: [seed modes for prompts](#seed-modes), [seed modes for sizes](#seed-modes-for-sizes), [memory file](#memory-file).
 
 Around the nodes, DiceForge adds tools to ComfyUI's right-click menus: [model browsers](#model-browsers) with Civitai previews and downloads, [Model info](#model-info), [KSampler presets](#ksampler-presets), [prompt styles](#prompt-styles), and a [Danbooru tag autocomplete](#tag-autocomplete-danbooru-e621) and [Tag Browser](#tag-browser).
 
 ## Contents
 
 - [Installation](#installation) · [Nodes](#nodes) · [Quick start](#quick-start)
-- [Prompts](#prompts): [CLIP Dual Text Encode](#clip-dual-text-encode-wildcards-lora), [Wildcards to Text](#wildcards-to-text), [Wildcard Note](#wildcard-note), [wildcards](#wildcard-files), [tag autocomplete](#tag-autocomplete-danbooru-e621), [Tag Browser](#tag-browser), [prompt styles](#prompt-styles), [Danbooru Tag Enhancer](#danbooru-tag-enhancer)
+- [Prompts](#prompts): [CLIP Dual Text Encode](#clip-dual-text-encode-wildcards-lora), [Wildcards to Text](#wildcards-to-text), [wildcards](#wildcard-files), [tag autocomplete](#tag-autocomplete-danbooru-e621), [Tag Browser](#tag-browser), [prompt styles](#prompt-styles), [Danbooru Tag Enhancer](#danbooru-tag-enhancer)
 - [Image sizes](#image-sizes): [SDXL Resolution List](#sdxl-resolution-list), [Resolution Selector](#resolution-selector-random), [seed modes for sizes](#seed-modes-for-sizes)
-- [Random nodes](#random-nodes): [Random Int and Float](#random-int-and-random-float), [random loaders](#random-lora-random-checkpoint-random-diffusion-model-and-random-vae), [Random Image](#random-image), [Random Sampler](#random-sampler)
-- [Sampling and upscaling](#sampling-and-upscaling): [KSampler presets](#ksampler-presets), [Variation Seed](#variation-seed), [HiresFix (Load VAE)](#hiresfix-load-vae)
-- [Comparing results](#comparing-results): [XY Plot](#xy-plot), [Dice Grid](#dice-grid)
-- [LoRAs and models](#loras-and-models): [LoRA Stack](#lora-stack), [Model info](#model-info), [model browsers](#model-browsers)
-- [Utility nodes](#utility-nodes) · [Development](#development) ([tests](#tests), [releasing](#releasing))
+- [Input images](#input-images): [Random Image](#random-image)
+- [Sampling](#sampling): [KSampler presets](#ksampler-presets), [Variation Seed](#variation-seed)
+- [LoRAs and models](#loras-and-models): [Model info](#model-info), [model browsers](#model-browsers)
+- [Development](#development) ([tests](#tests), [releasing](#releasing))
 
 ## Installation
 
@@ -64,29 +63,15 @@ Every version is listed in [CHANGELOG.md](CHANGELOG.md) and released on [GitHub]
 | **Prompts** | | |
 | [**CLIP Dual Text Encode (Wildcards, LoRA)**](#clip-dual-text-encode-wildcards-lora) | DiceForge/conditioning | You want positive and negative prompts in one node, with wildcards, `{a\|b}` choices, variables, locked choices and `<lora:>` tags that follow the seed modes. It also outputs the filled-in text, and works without a CLIP as a text-only prompt builder for other encoders. |
 | [**Wildcards to Text**](#wildcards-to-text) | DiceForge/conditioning | You want only the text: one prompt with the same syntax (wildcards, choices, variables, seed modes) filled in, for any text encoder or text input. |
-| [**Wildcard Note**](#wildcard-note) | DiceForge/utils | You want to collect wildcard lines while you work, with the `__` autocomplete, and put them into a wildcard file with one button. |
-| [**Danbooru Tag Enhancer**](#danbooru-tag-enhancer) | DiceForge/conditioning | You want a richer prompt from a few tags: it adds the tags of a random Danbooru or e621 post that has your tags, the way anime and furry models were trained. |
+| [**Danbooru Tag Enhancer**](#danbooru-tag-enhancer) | DiceForge/conditioning | You want a richer prompt from a few tags: it adds the tags of a random Danbooru or e621 post that has your tags. **Deprecated for now:** the node library and search hide it. |
 | **Image sizes** | | |
 | [**SDXL Resolution List**](#sdxl-resolution-list) | DiceForge/latent | You want the standard SDXL sizes (1024x1024, 1216x832, ...) from a fixed list, or picked at random, rescaled like Easy-Use's HiresFix. |
 | [**Resolution Selector (Random)**](#resolution-selector-random) | DiceForge/latent | You want to set an aspect ratio and a megapixel target, like the core *Resolution Selector* node, or pick the ratio at random. |
-| **Random** | | |
-| [**Random Int, Random Float**](#random-int-and-random-float) | DiceForge/utils | You want a random number (steps, CFG, denoise, LoRA strength) that goes through the whole range instead of clustering. |
-| [**Random Sampler**](#random-sampler) | DiceForge/sampling | You want to compare samplers and schedulers: it picks a pair for KSampler from the ones you list. |
-| [**Random LoRA, Random Checkpoint, Random Diffusion Model, Random VAE**](#random-lora-random-checkpoint-random-diffusion-model-and-random-vae) | DiceForge/loaders | You want to try the files of a folder one after another, like the core loader with the file picked for you. |
+| **Images and sampling** | | |
 | [**Random Image**](#random-image) | DiceForge/loaders | You want an input image (img2img, ControlNet pose, IP-Adapter reference) picked from a folder, like **Load Image** with the file picked for you. |
-| **LoRAs and models** | | |
-| [**LoRA Stack**](#lora-stack) | DiceForge/loaders | You want several LoRAs in one node, like rgthree's *Power Lora Loader*, with random strengths, LoRAs that take turns, base model checks and their trigger words as text. |
-| [**Load Diffusion Model + CLIP**](#utility-nodes) | DiceForge/loaders | You want Load Diffusion Model and Load CLIP in one node, for models that come as separate files (Flux, Anima, Qwen-Image...). |
-| **Sampling and upscaling** | | |
 | [**Variation Seed**](#variation-seed) | DiceForge/sampling | You like a picture and want it again with small differences (folds, hair, background, a hand), as A1111's variation seed. |
-| [**HiresFix (Load VAE)**](#hiresfix-load-vae) | DiceForge/image | You want Easy-Use's HiresFix with the VAE picked from a list: upscale model, rescale, preview or save, and a latent for your own second KSampler pass. |
-| **Comparing results** | | |
-| [**XY Plot**](#xy-plot) | DiceForge/sampling | You want an X/Y comparison in one node: seed, steps, CFG, sampler, scheduler, LoRA, LoRA strength, denoise or variation seed/strength on each axis, every combination made by one Run. |
-| [**Dice Grid**](#dice-grid) | DiceForge/image | You want the images of a series side by side with labels (a LoRA, checkpoint or setting comparison, or an XY grid), and to keep the best ones at full size. |
-| **Decoding and saving** | | |
-| [**Load VAE + Decode + Save, VAE Decode + Save**](#utility-nodes) | DiceForge/image | You want VAE Decode and Save Image (and Load VAE) in one node, with Easy-Use's *image_output* choice. |
 
-All nodes but Wildcard Note (a note, which lives in the frontend like ComfyUI's Note) use the ComfyUI V3 node schema: in the Nodes 2.0 frontend, the secondary inputs (including `seed_mode`) sit in the node's **Advanced** section. Every node works in both node designs, Nodes 2.0 and classic. What DiceForge shows in a node (LoRA Stack's rows, Dice Grid's cells, the last-run rows, the ⋯ menus, the autocomplete, the prompt highlighting) takes ComfyUI's colors, also light or your own color palette, and the look of the design's own widgets: rounded fields with an outline in classic, the Vue widgets' fields in Nodes 2.0. A node keeps the size you set: DiceForge doesn't fit its height to its content, so drag its corner to give a panel more room.
+All nodes use the ComfyUI V3 node schema: in the Nodes 2.0 frontend, the secondary inputs (including `seed_mode`) sit in the node's **Advanced** section. Every node works in both node designs, Nodes 2.0 and classic. What DiceForge shows in a node (previews, the last-run rows, the ⋯ menus, the autocomplete, the prompt highlighting) takes ComfyUI's colors, also light or your own color palette, and the look of the design's own widgets: rounded fields with an outline in classic, the Vue widgets' fields in Nodes 2.0. A node keeps the size you set: DiceForge doesn't fit its height to its content, so drag its corner to give a panel more room.
 
 The anime prompt builder *Prompt Director* lives in its own repository: [DeduxOnline/ComfyUI-PromptDirector](https://github.com/DeduxOnline/ComfyUI-PromptDirector).
 
@@ -95,13 +80,9 @@ The anime prompt builder *Prompt Director* lives in its own repository: [DeduxOn
 - Connect the `latent` output of a resolution node to the `latent_image` input of **KSampler**.
 - Connect the `CLIP` output of your checkpoint loader to **CLIP Dual Text Encode**, then its `positive` and `negative` outputs to the matching inputs of **KSampler**.
 - To drive the image and the canvas size from one seed, use the same seed value for the resolution node and **KSampler**.
-- To compare LoRAs or checkpoints, use **Random LoRA** or **Random Checkpoint** with `seed_mode` `deck` and *increment*: every file of the folder comes once before any repeats.
 - For img2img or ControlNet over a folder of images, use **Random Image** the same way.
-- To compare samplers, connect **Random Sampler** to KSampler's `sampler_name` and `scheduler`, and its `label` to **Dice Grid**.
-- To see a series side by side, connect the image and the loader's file name output to **Dice Grid**: it saves a labeled grid after each round.
-- To try a range of values, convert a KSampler input such as `cfg` to an input and connect **Random Float** (`min` 4, `max` 8, `step` 0.5) to it.
 - For a series of images without repeats, set `seed_mode` to `deck` and *control after generate* to *increment* on each DiceForge node (reproducible), or use `shuffle` with *increment* or *randomize* (it continues after a restart). Both give an image's result again from its seed.
-- To get a prompt from a few tags, put **Danbooru Tag Enhancer** before CLIP Dual Text Encode, or type tags with the [tag autocomplete](#tag-autocomplete-danbooru-e621).
+- To get a prompt from tags, type them with the [tag autocomplete](#tag-autocomplete-danbooru-e621).
 - For the right sampler settings, right-click KSampler → **Sampler presets** → **Auto**.
 
 ## Prompts
@@ -238,7 +219,7 @@ The prompt fields color the syntax as you type: `__wildcards__` (red with a wavy
 
 #### Prompt history
 
-**Prompt history** in the node's right-click menu opens a window with the last 20 runs' prompts as they were encoded (choices, wildcards and variables filled in), newest first, with the time, seed and mode (and *combination N of M* in `combinations`), and **the images each run made**: the first image of every Save Image, Preview Image, VAE Decode + Save… of the workflow in that run (up to 4; click one to open it full size). A preview image is kept by ComfyUI only until it restarts; saved ones stay. A run with the same prompts and seed as the newest one is not added again (its new images join that entry). For each entry:
+**Prompt history** in the node's right-click menu opens a window with the last 20 runs' prompts as they were encoded (choices, wildcards and variables filled in), newest first, with the time, seed and mode (and *combination N of M* in `combinations`), and **the images each run made**: the first image of every Save Image, Preview Image… of the workflow in that run (up to 4; click one to open it full size). A preview image is kept by ComfyUI only until it restarts; saved ones stay. A run with the same prompts and seed as the newest one is not added again (its new images join that entry). For each entry:
 
 <img src="DiceForge/web/docs/images/prompt_history.png" width="1100" alt="The Prompt history window: the last runs with their images, seeds and prompts">
 
@@ -322,18 +303,6 @@ In YAML, put quotes around a line that starts with `{`, `[`, `!` or contains `: 
 
 One prompt field with the same syntax as CLIP Dual Text Encode (wildcards, `{a|b}` choices, variables, comments, the seed modes), and a `text` output: the prompt filled in, for any text encoder (Flux, SD3, video models), a text input, a file name or another prompt node. The same `text`, `seed` and `seed_mode` give the same text as CLIP Dual Text Encode's `positive_text`. Its field has the same tools: the `__` and tag autocomplete, syntax highlighting, and in its right-click menu the Syntax guide, Wildcard Browser and Tag Browser. `<lora:...>` tags stay in the text, for a node that reads them. Under the advanced inputs: `seed_mode` and `trim`.
 
-### Wildcard Note
-
-For now the node is not in the node library: it is deprecated, so the library hides it, and a workflow that has one keeps working.
-
-A note, like ComfyUI's **Note**, for the lines of a wildcard: write them while you work, with the prompt fields' tools (the `__` and tag autocomplete, syntax highlighting, and the Syntax guide, Wildcard Browser and Tag Browser in its right-click menu), and **💾 Save to WildCard** puts them into a wildcard file. It is not run with the workflow.
-
-- `text`: the lines, one per line. Each is trimmed, and empty lines and repeats are left out.
-- `wildcard`: the wildcard they go to (a txt file, or a yaml key: into its yaml file, which keeps its comments), or **＋ New file…**, which asks for a name (folders with `/`, for example `outfit/dress`). The list follows the files made, renamed and deleted in the Wildcard Browser; **↻ Refresh the file list** in the right-click menu reads the wildcards folders again, after a file was added by hand.
-- `mode`: **add lines** puts the note's lines after the file's, leaving out the lines the file already has (its comments stay); **replace file** puts them in place of the file's lines, after asking.
-
-A name without a file makes that file. After a save, the list points at the file saved, so the next lines go to the same file.
-
 ### Tag autocomplete (Danbooru, e621)
 
 Anime models (Illustrious, NoobAI, Anima, Pony) were trained on Danbooru tags: written the way the model knows them, a tag works much better. While you type a word in a prompt field, the node suggests the most used tags that start with it, or with one of their aliases (`miku → hatsune_miku`), with how often each is used (👤 characters, 🎨 artists, ©️ series). From the third letter on, the most used tags that contain what you typed come after them (`tail` also finds `twintails`). **Enter** or **Tab** puts the tag in as the models learned it: spaces for underscores (emoticons like `^_^` keep theirs), parentheses escaped (`\(`), and a comma after it.
@@ -373,6 +342,8 @@ Each also puts the usual negative for its family after your negative prompt (`lo
 - Your styles are kept in `ComfyUI/user/DiceForge/styles.csv`, in A1111's format (`name,prompt,negative_prompt`): an A1111 or Forge `styles.csv` can simply be copied there.
 
 ### Danbooru Tag Enhancer
+
+For now the node is not in the node library: it is deprecated, so the library and search hide it, and a workflow that has one keeps working.
 
 <img src="DiceForge/web/docs/images/danbooru_tag_enhancer.png" width="448" alt="Danbooru Tag Enhancer with its advanced inputs and the post of the last run">
 
@@ -502,7 +473,7 @@ It works like the core ComfyUI *Resolution Selector* followed by **Empty Latent 
 
 ### Seed modes for sizes
 
-Both resolution nodes have a `randomizer_mode` input (Advanced) for their random options. [Random Int and Random Float](#random-int-and-random-float) and the [random loaders](#random-lora-random-checkpoint-random-diffusion-model-and-random-vae) use `seed_mode` with the same modes as [CLIP Dual Text Encode](#seed-modes). Fixed sizes and ratios ignore the randomizer mode.
+Both resolution nodes have a `randomizer_mode` input (Advanced) for their random options. [Random Image](#random-image) uses `seed_mode` with the same modes as [CLIP Dual Text Encode](#seed-modes). Fixed sizes and ratios ignore the randomizer mode.
 
 | Mode | Listed sizes and ratios | Seed |
 |---|---|---|
@@ -518,63 +489,9 @@ Both resolution nodes have a `randomizer_mode` input (Advanced) for their random
 
 Like the output of **Empty Latent Image**, the latent works with any model you would use that node with: the core samplers adapt an empty latent to the model's latent format.
 
-## Random nodes
-
-### Random Int and Random Float
-
-<img src="DiceForge/web/docs/images/random_numbers_sampler.png" width="1088" alt="Random Int, Random Float and Random Sampler in Nodes 2.0">
-
-A random number between `min` and `max`, picked from the seed with the same [seed modes](#seed-modes-for-sizes) as the resolution nodes, so values can go through the whole range instead of clustering. Connect the `value` output to any number input (converted to an input), for example KSampler's `cfg` or `steps`.
-
-#### Inputs
-
-| Input | Where | Default | Description |
-|---|---|---|---|
-| `min` | main | `0` | The smallest value. |
-| `max` | main | `10` (Int), `1.0` (Float) | The largest value. A reversed range (`min` above `max`) works too. |
-| `step` | main | `1` (Int), `0` (Float) | Only `min`, `min + step`, `min + 2 x step`… up to `max`. For Random Float, `0` means any value; for example `min` 5, `max` 8, `step` 0.5 gives CFG 5.0, 5.5 … 8.0. |
-| `seed` | main | `0` | Seed for the random value. With `deck` or `sequential`, set *control after generate* to *increment*. |
-| `seed_mode` | Advanced | `random` | `random`, `deck`, `shuffle`, `balanced` or `sequential`, as for the resolution nodes. |
-| `parts` | Advanced (Float) | `10` | With `step` 0: how many equal parts of the range the modes other than `random` take turns between. |
-
-#### Outputs
-
-| Output | Description |
-|---|---|
-| `value` | The random value (`INT` or `FLOAT`). |
-
-#### How the modes pick numbers
-
-- **Values on a step** (every Random Int, Random Float with `step` above 0): each possible value is an option, like a size in a list. `deck` and `shuffle` give every value once before any repeats (1 to 6: six runs, six different values), and `sequential` counts up from `min` by `step`, then starts over.
-- **More than 1000 possible values** (for example 0 to 1,000,000): `deck`, `shuffle` and `balanced` take turns between 100 equal parts of the range instead, with a random value inside the part, so 100 runs land in 100 different parts. `sequential` still counts up.
-- **Random Float with `step` 0**: the range is split into `parts` equal parts: in 10 runs over 0–1, `deck` and `shuffle` hit all 10 tenths (about 7 with `random`). `sequential` gives the middle of each part in order (0.05, 0.15 … 0.95).
-- The value is written to the console on every run.
-
-### Random LoRA, Random Checkpoint, Random Diffusion Model and Random VAE
-
-<img src="DiceForge/web/docs/images/random_loaders.png" width="1278" alt="Random LoRA, Random Checkpoint, Random Diffusion Model and Random VAE in Nodes 2.0">
-
-Loaders that pick the file from a folder with the [seed modes](#seed-modes-for-sizes), then load it with the core loader (**Load LoRA**, **Load Checkpoint**, **Load Diffusion Model**, **Load VAE**), so the result is the same as picking that file by hand.
-
-| Input | Where | Description |
-|---|---|---|
-| `folder` | main | A folder in `models/loras`, `models/checkpoints`, `models/diffusion_models` or `models/vae`, subfolders included; `(all)` for every file. After adding folders, refresh the node definitions (**R**). |
-| `seed` | main | Seed for the pick. With `deck` or `sequential`, set *control after generate* to *increment*. |
-| `seed_mode` | Advanced | `random`, `deck`, `shuffle`, `balanced` or `sequential`, as for the resolution nodes. `sequential` goes through the files sorted by name. |
-| `model`, `clip` | Random LoRA | The model and CLIP to apply the LoRA to. `clip` is optional: leave it unconnected to change only the model. |
-| `strength_model`, `strength_clip` | Random LoRA | As in **Load LoRA**. Connect **Random Float** to them to vary the strength too. |
-| `include_none` | Random LoRA, Advanced | Adds "no LoRA" as one more option, so some runs use the model as it is. |
-| `weight_dtype` | Random Diffusion Model, Advanced | As in **Load Diffusion Model**. |
-
-Each loader outputs what its core loader does (`model`, `clip`, `vae`) plus the picked file name (`lora_name`, `ckpt_name`, `model_name`, `vae_name`; empty for "no LoRA"), for example to put it in the image file name. The picked file is also written to the console.
-
-- Adding or removing files in the folder makes the node pick again, and `deck`, `shuffle` and `balanced` start a new round for the new list.
-- An empty folder stops the run with an error that names it.
-- With `deck` and *increment*, a checkpoint comparison shows every checkpoint once before any repeats; with `shuffle` it continues after a restart.
+## Input images
 
 ### Random Image
-
-<img src="DiceForge/web/docs/images/random_image_dice_grid.png" width="888" alt="Random Image in deck mode feeding Dice Grid, after four runs">
 
 Like **Load Image**, but the image is picked from a folder with the [seed modes](#seed-modes-for-sizes): with `deck` and *increment* an img2img or ControlNet series goes through every image once before any repeats. After each run the node shows the picked image, its file name (click to copy), size (and frames of an animated one), folder, and the seed and mode it came from; click the image to open it full size. The preview is kept with the workflow, so it is still there after a reload, and it also updates when the node comes from ComfyUI's cache. A file of the input folder is shown from there; one from `path` through a temporary copy, which ComfyUI clears on restart (the preview then says to run again).
 
@@ -595,27 +512,7 @@ Like **Load Image**, but the image is picked from a folder with the [seed modes]
 - The image is loaded with the same steps as Load Image, and gives the same result. When ComfyUI's video reader fails on a file (it does on some WebP files, and then Load Image fails too), Random Image reads it with Pillow instead.
 - Adding, removing or editing images in the folder makes the node pick again.
 
-### Random Sampler
-
-Picks a sampler and scheduler pair for **KSampler** (or **KSampler Advanced**) from the ones you list. Every listed sampler is paired with every listed scheduler, and each pair is one option of the [seed modes](#seed-modes-for-sizes): with `deck` or `sequential` and *increment*, a series tries every pair once.
-
-| Input | Where | Description |
-|---|---|---|
-| `samplers` | main | Samplers to pick from, separated by commas or new lines, with the names of KSampler's list (`euler, dpmpp_2m, dpmpp_2m_sde`...). `*` for every sampler. An unknown name stops the run with the list of known ones. |
-| `schedulers` | main | Schedulers to pick from, the same way (`normal, karras`...). `*` for every scheduler. |
-| `seed` | main | Seed for the pick. With `deck` or `sequential`, set *control after generate* to *increment*. |
-| `seed_mode` | Advanced | `random`, `deck`, `shuffle`, `balanced` or `sequential` (each sampler with every scheduler, in the listed order). |
-
-| Output | Description |
-|---|---|
-| `sampler_name` | Connect to KSampler's `sampler_name`. |
-| `scheduler` | Connect to KSampler's `scheduler`. |
-| `label` | `"sampler / scheduler"`, for the `label` of **Dice Grid**. |
-| `sampler_text`, `scheduler_text` | The two names as text, for an XY **Dice Grid** (`row_label` and `label`). |
-
-To vary only the sampler, list one scheduler (and the other way round).
-
-## Sampling and upscaling
+## Sampling
 
 ### KSampler presets
 
@@ -639,9 +536,9 @@ Right-click **KSampler**, **KSampler (Advanced)** or any other node with `steps`
 
 Variations of a picture, as A1111's *variation seed* (subseed): the same composition with small differences. KSampler starts from noise made from its seed; Variation Seed blends that noise with the noise of a second seed, the variation seed (`variation_seed`), by `variation_strength`. The blend is spherical (slerp), so the noise keeps the size the model expects.
 
-1. Put it on the model line, right before KSampler: the loader's (or LoRA Stack's) `model` in, its `model` out to KSampler.
+1. Put it on the model line, right before KSampler: the loader's `model` in, its `model` out to KSampler.
 2. Set KSampler's seed to the picture you like and its *control after generate* to *fixed*.
-3. Set Variation Seed's *control after generate* to *increment* and queue: every run is another variation. Connect `label` to Dice Grid to see them side by side, and keep the best with ★.
+3. Set Variation Seed's *control after generate* to *increment* and queue: every run is another variation. The `label` output names the variation, for example for the image's file name.
 
 | `variation_strength` | What changes |
 |---|---|
@@ -653,138 +550,14 @@ Variations of a picture, as A1111's *variation seed* (subseed): the same composi
 - Reproducible: the same seed, variation seed and strength always give the same picture.
 - It works with the plain KSampler for every model (SD 1.5, SDXL, Illustrious, NoobAI eps and v-pred, Pony, Flux, Anima…), since it changes the noise the sampling starts from, not the latent: flow models (Flux, Anima, Qwen) don't read the latent at full denoise.
 - With several Variation Seed nodes in a row, the last one counts.
-- [XY Plot](#xy-plot) has `variation seed` and `variation strength` axes: a grid of variations of one picture (with `variation_strength` 0.1 under Advanced), or of strengths.
-
-### HiresFix (Load VAE)
-
-Like Easy-Use's *HiresFix*, with the VAE picked from a list instead of a `vae` input: the image of the first pass is made bigger with an upscale model, rescaled, shown or saved, and encoded into a latent for a second KSampler pass (denoise 0.3–0.5). It prepares the image and the latent for your own KSampler.
-
-| Input | Default | Description |
-|---|---|---|
-| `image` | | The image of the first pass (VAE Decode, or VAE Decode + Save's `images`). |
-| `model_name` | the first model | An upscale model from `models/upscale_models` (ESRGAN, 4x-UltraSharp, AnimeSharp…), or `None` to only rescale; kept loaded while the name stays the same. |
-| `rescale_after_model` | on | Rescale the upscaled image (below); off keeps the model's size (4× for a 4x model). Without a model the image is always rescaled. |
-| `rescale_method` | `lanczos` | How the image is resized: `nearest-exact`, `bilinear`, `area`, `bicubic`, `lanczos`. |
-| `rescale` | `by percentage` 50 | Of the image after the model: `percent` (a 4x model at 50% gives twice the size), `to Width/Height` (one of them keeps the aspect ratio), or `to longest side` (`longer_side`, 2048). Rounded to multiples of 8 for the latent. |
-| `crop` | `disabled` | With an exact width and height of another aspect ratio: `disabled` stretches, `center` crops. |
-| `vae_name` | | The VAE that encodes the image, from the same list as Load VAE; kept loaded while the name stays the same. |
-| `image_output` | `Preview` | `Hide`, `Preview`, `Save` or `Hide&Save`, as in Easy-Use. |
-| `filename_prefix` | `DiceForge/hires` | Advanced: where `Save` puts the image. |
-
-Outputs: `image` (upscaled and rescaled), `latent` (encoded with the VAE: connect it to a KSampler with denoise 0.3–0.5) and `vae` (for that KSampler's VAE Decode).
-
-## Comparing results
-
-### XY Plot
-
-An X/Y comparison in one node. Each run gives **KSampler** the settings of one cell and **Dice Grid** its labels, and goes on to the next cell; ComfyUI's own **Run** makes the whole plot.
-
-How to connect it:
-
-1. Connect `seed`, `steps`, `cfg`, `sampler_name`, `scheduler` and `denoise` to KSampler (drag each onto KSampler's field of the same name). For a LoRA axis, put XY Plot between the loader and KSampler: `model` and `clip` in, `model` and `clip` out (to KSampler and the prompt encoder).
-2. Connect `x_label` to Dice Grid's `label`, `y_label` to `row_label`, and `count`, `columns` and `new_grid` to the Dice Grid fields of the same name. Dice Grid then starts a fresh grid on the first cell, and saves it after the last one with the values as column and row headers.
-3. Pick what changes on X and on Y (`x_type`, `y_type`) and type the values (`x_values`, `y_values`). The node shows the plot's size and the cell the next run makes (`3 × 2 = 6 cells · next: 20 steps, CFG 5`). In its right-click menu, **▶ Set Run to N cells, from index 0** puts `index` on the first cell and ComfyUI's batch count (next to **Run**) on the number of cells; click **Run**. **▦ Show the plot plan…** opens the whole grid of headers, with the next cell marked.
-
-| Axis | Values | Example |
-|---|---|---|
-| `seed`, `steps` | Whole numbers and ranges | `1, 2, 3` · `20-40:10` |
-| `cfg`, `lora strength`, `denoise` | Numbers and ranges `start-end:step` (step 1 unless given) | `4, 5.5, 7` · `3.5-7:0.5` · `-1..1:0.5` |
-| `sampler`, `scheduler` | Names from KSampler's lists, `*` for all | `euler, dpmpp_2m` |
-| `lora` | LoRA files, with or without folder and extension; patterns; `None` for the image without a LoRA | `style/*, None` · `ink` |
-| `variation seed`, `variation strength` | As [Variation Seed](#variation-seed): seeds (`1-8`), strengths (`0-0.3:0.05`); the other one is set under **Advanced** (`variation_strength` 0.1 for a seed axis). Needs `model` connected, its output to KSampler. | `1-8` · `0, 0.05, 0.1, 0.2` |
-| `none` | Nothing changes (Y `none`: one row of images) | |
-
-- The other settings (`seed`, `steps`, `cfg`, `sampler_name`, `scheduler`, and under **Advanced** `denoise`, `lora_name`, `lora_strength`, `variation_seed`, `variation_strength`) are used for every cell, except the ones on an axis. With a `lora strength` axis, `lora_name` is the LoRA it changes.
-- `index` is the cell of a run, row by row. Its *control after generate* is *increment*, so each run goes on to the next cell, and past the last one it starts again at the first (a new grid). On *fixed*, every run makes the cell at `index`. The batch count is ComfyUI's, for every workflow: put it back to 1 after the plot; the queue's own cancel stops a plot. The plot needs ComfyUI's *Widget control mode* on *after*, the default (with *before* a plot can't start at its first cell).
-- Up to 64 values per axis and 256 images in all. A field the node can't read is shown in red under it, and stops the run with the same message.
-- Connect `seed` to KSampler, or set KSampler's own *control after generate* to *fixed*: otherwise every cell gets another seed. XY Plot's `seed` has no *control after generate*, so it stays the same from cell to cell.
-
-### Dice Grid
-
-Collects the image of each run into a grid with labels, and saves the grid to the output folder when it is finished. Made for DiceForge series: connect the `lora_name`, `ckpt_name` or `file_name` output of a random loader to `label`, set the loader to `deck` with *increment*, and queue: after one round the grid holds every file once, with its name under it.
-
-| Input | Where | Default | Description |
-|---|---|---|---|
-| `image` | main | | The image of this run. Every image of a batch (or frame of an animation) becomes a cell. |
-| `label` | input | | Caption of the image. Model and image file names are shown without folder and extension (`anime/ink.safetensors` → `ink`). In an XY grid, the column. |
-| `row_label` | input | | Connect it to make an XY grid: rows by `row_label`, columns by `label`, with headers. For example checkpoint × LoRA with `combinations`, or two loaders in `sequential`. |
-| `count` | main | `0` | Images in a finished grid. `0`: the grid is finished when a label (or label pair) comes again, which is the end of a `deck` or `shuffle` round. |
-| `columns` | main | `0` | Images per row; `0` makes the grid about square. XY grids take their columns from the labels. |
-| `save` | main | on | Save each finished grid as a PNG in the output folder, with the workflow in it like **Save Image**. |
-| `legend` | main | | Text in a block above or below the grid: a title, the settings that stay the same, or the prompt (connect `positive_text` of **CLIP Dual Text Encode**, which shows the prompt each grid was made with). |
-| `numbered` | main | off | Numbers the images and lists their full labels in the legend (`1. very_long_style_name_v2`), for labels too long to fit under an image. XY grids keep their headers instead. |
-| `cell_width` | Advanced | `384` | Width of each cell. Heights follow the aspect ratio, so images of different sizes (from the random resolution nodes) fit side by side. |
-| `filename_prefix` | Advanced | `DiceForge/grid` | File name prefix of saved grids. |
-| `name` | Advanced | `grid` | Grids are kept per node and name; another name starts a separate grid. |
-| `new_grid` | Advanced | off | Starts a new grid with this image, dropping the unfinished one. Turn it off again for the next runs. |
-| `legend_position` | Advanced | `top` | Where the legend goes: `top` or `bottom`. |
-
-| Output | Description |
-|---|---|
-| `grid` | The grid so far, this run's image included (also shown on the node). |
-| `cells` | Images in the grid so far. |
-
-#### Keeping the best images
-
-Under the node, the cells of the grid being made (or of the last finished one, until the next run starts a new grid) are shown small:
-
-- Click a cell to star it (★); click again to unstar it.
-- **💾 Save N kept** saves the starred ones at full size in `output/DiceForge/kept` (`kept_00001_<row>_<label>.png`), each with the workflow and prompt of its own run in it, like **Save Image**.
-- **↺** on a cell opens, after asking, the workflow of its run (its prompts and seeds included), as dropping its image on ComfyUI would: to make it again, or go on from it with HiresFix (Load VAE).
-
-- The cells wait between runs as small PNG files in `ComfyUI/user/DiceForge/grids`, not in RAM, so an unfinished grid survives a restart. Next to each is the image at full size with its run's workflow, for keeping; they go when the next grid starts.
-- The node adds a cell on every run, even if nothing else changed, so queueing the same image twice adds it twice (and, with `count` 0 and a label, finishes the grid).
 
 ## LoRAs and models
-
-### LoRA Stack
-
-<img src="DiceForge/web/docs/images/lora_stack.png" width="948" alt="LoRA Stack after Load Checkpoint: a random strength, a group of two LoRAs taking turns, and base model warnings">
-
-Node id: `DiceForgeLoraStack`. Several LoRAs in one node, like rgthree's *Power Lora Loader*, applied in order to the model and CLIP.
-
-Each row: **⋮⋮** (drag to reorder), an on/off switch, the LoRA (click its name to pick another one in the [LoRA Browser](#lora-browser)), its strength, the letter of its group and **⋯**. **⋯** (or a right-click on the row) has the rest: **ℹ Model info** ([Model info](#model-info)), **🏷 Trigger words**, **🎴 Pick another LoRA…**, the group (*No group*, *Group A*–*D*), **🎲 Random strength: on/off** and **✕ Remove**. **＋ Add LoRA** opens the LoRA Browser: **+ Add** adds a row, as many as you like. The browser starts on **Fits the model (…)**: the LoRAs made for the connected model's base, the same family (marked ⚠️, for example Pony LoRAs on an Illustrious model) and the ones not looked up on Civitai yet; LoRAs of another family are hidden. *All base models* in the filter shows every LoRA. A strength field changes by 0.05 with the mouse wheel while it has focus: click into it first (elsewhere the wheel zooms the canvas). A row whose file is missing is outlined in red and says *Not in the loras folders*.
-
-- **Separate CLIP strength** (under the rows): each row gets a second strength (*C*) for the CLIP; otherwise the same strength is used for both.
-- **🎲 Random strength:** the row's strength becomes a range (*🎲 0.60–1.00*; click it to set the two values), and each run picks a strength between them (in steps of 0.05) by the seed mode. With `deck` or `sequential` and *control after generate* on *increment*, 0.50–0.90 goes through all 9 strengths before repeating one. With a separate CLIP strength, the range is for the model strength only.
-- **🏷 Trigger words:** which of the LoRA's trigger words go to the `triggers` output. The list shows the words you gave in Model info (*yours*) and Civitai's (*Civitai*); tick the ones you want, or type your own words (*added*). **Default** follows the LoRA's trigger words (yours, else Civitai's), also when they change; **None** adds no words from this LoRA. The menu entry says which: *🏷 Trigger words: the LoRA's own*, *none* or *3 picked*. The choice is kept in the row, so presets keep it too.
-- **Groups (A–D):** the LoRAs of a group take turns. A group's rows stay together (a row put in a group joins the others) under a header, *Group A · use 1 to 1 of 3, taking turns*, that sets how many of them each run uses (0 to all of them) and shows the seed mode that picks them. Every set of LoRAs is one option of the seed mode, so `deck` or `shuffle` goes through every combination before repeating one: three style LoRAs with *use 1 to 2* give 6 combinations. LoRAs turned off do not take part.
-
-| Input | Description |
-|---|---|
-| `model` | The diffusion model the LoRAs are applied to. |
-| `clip` | Optional. The CLIP model they are applied to; unconnected, only the model changes. |
-| `seed` | Seed for random strengths and groups. |
-| `seed_mode` | Advanced. `random`, `deck`, `shuffle`, `balanced` or `sequential`, as in [Seed modes for sizes](#seed-modes-for-sizes). Without 🎲 and groups the seed changes nothing. |
-
-| Output | Description |
-|---|---|
-| `model`, `clip` | With the LoRAs applied. |
-| `triggers` | The trigger words of the LoRAs that were applied, as set with 🏷 (by default your own from Model info, else Civitai's; each word once), for example to connect to a text node or to put in CLIP Dual Text Encode. |
-| `lora_info` | What was applied, for example `detail 0.65, style_b 1` (with the CLIP strength after a `/` when it differs), for a file name, a note or Dice Grid. |
-
-**Base model check.** The node follows its `model` input back to the loader (**Load Checkpoint**, **Load Diffusion Model**, **Load Diffusion Model + CLIP**…, through nodes in between like other LoRA loaders or *Model Sampling*) and shows the model's base under the rows, for example *Model: waiNSFW · Illustrious*. Each LoRA's base is compared with it:
-
-- **⚠️ (orange):** same model family, another base, for example a Pony LoRA on an Illustrious model. It may work, but not as well.
-- **⛔ (red):** another family, for example a Flux or SD 1.5 LoRA on an SDXL-type model. It does not work.
-
-Hover the sign for the details. The bases are the Civitai data of [Model info](#model-info): a model or LoRA that was never looked up (🔍 Civitai in its browser, or Model info) gets no warning, and the check never hashes anything by itself. It follows changes in the graph within a few seconds.
-
-**Presets.** **💾 Save preset** saves the rows (strengths, 🎲 ranges, groups, separate CLIP) as a file in `ComfyUI/user/DiceForge/lora_presets`, named as you like. **📂 Presets** lists them:
-
-- **Replace** puts a preset's rows in the node, instead of its rows; **+ Add** adds them after its rows.
-- **⬇ File** downloads the preset file, to share it or keep a copy; **⬆ Import file…** reads preset files (several at once), and they appear in the list of every LoRA Stack.
-- **🗑** deletes a preset.
-
-A preset refers to the LoRAs by their file names in the loras folder: on another computer, a LoRA that is not there is outlined in red.
-
-The rows are saved in the workflow (in the node's hidden `loras` input, as JSON). The node reads each LoRA file once and keeps it in memory while it is in the stack, and runs again when you change trigger words in Model info.
 
 ### Model info
 
 <img src="DiceForge/web/docs/images/model_info.png" width="960" alt="The Model info window for a LoRA, with its Civitai data">
 
-Right-click a node with a model file picked in a list (**Load Checkpoint**, **Load Diffusion Model**, **Load LoRA**, **Load VAE**, **Load CLIP**, **Load Diffusion Model + CLIP**, and custom nodes with such lists) and choose **Model info**. A dialog like rgthree's LoRA info opens, for every model kind:
+Right-click a node with a model file picked in a list (**Load Checkpoint**, **Load Diffusion Model**, **Load LoRA**, **Load VAE**, **Load CLIP**, and custom nodes with such lists) and choose **Model info**. A dialog like rgthree's LoRA info opens, for every model kind:
 
 - the file, its **sha256** and size;
 - what **Civitai** knows about the file, found by its hash: the model and version name, type, base model, trigger words (click one to copy it) and a link;
@@ -802,12 +575,12 @@ Right-click a node with a model list and the menu offers the browser for its kin
 
 <img src="DiceForge/web/docs/images/lora_browser.png" width="1400" alt="The LoRA Browser with the LoRA cards of the test folder">
 
-Right-click **Load LoRA** (or another node with a LoRA list), **Random LoRA** and choose **Browse LoRAs**, or **CLIP Dual Text Encode** and **LoRAs**. It shows your LoRAs as cards, with the same Civitai data as [Model info](#model-info):
+Right-click **Load LoRA** (or another node with a LoRA list) and choose **Browse LoRAs**, or **CLIP Dual Text Encode** and **LoRAs**. It shows your LoRAs as cards, with the same Civitai data as [Model info](#model-info):
 
 - a **preview**: an image saved next to the LoRA (`name.preview.png`, `name.png`, `.jpg`, `.webp`, as Civitai Helper and LoRA Manager save them) or else the first Civitai image (blurred if Civitai rates it R or higher, until clicked; the **Blur NSFW** switch in the toolbar, also in ComfyUI's settings under *DiceForge → Browsers*, turns the blur off everywhere). A video doesn't play by itself: **▶** plays it;
 - the **name** (yours from Model info, or the Civitai model and version), the file, its size, the **base model** and the **trigger words** (click one to copy it; your own trigger words from Model info come first);
 - from the model's Civitai page: 👍 likes, ⬇ downloads, ⚡ tips and 💬 comments, **🆕 v3** when a newer version than yours is out (it links to that version), the creator and the date of the newest version, and the **tags** (a click on one shows only the LoRAs with that tag, a second click shows all again);
-- **batch actions**: Ctrl+click (⌘ on a Mac) picks cards, Shift+click picks every card between the last picked one and this one, and **☐ Select** lets plain clicks pick. The bar above the cards then works on all picked ones: **★ Star**, **☆ Unstar**, **⇄ Move…**, **🗑 Delete** (one confirmation), **Pick all shown** (the search and filters apply), **✕ Clear** (or Escape). Dragging a picked card onto a folder moves every picked one. Opened from LoRA Stack's *＋ Add LoRA*, **+ Add all** adds the picked LoRAs as rows. **↶ Undo** after a rename, move or delete takes it back: deleted models wait in a `.diceforge_trash` folder next to the model folder (`models/.diceforge_trash`, the last 10; emptied when ComfyUI starts, so the space comes back; a model folder whose parent can't take the trash, on another drive or a read-only one, deletes at once, without undo). Each file is done in turn; any that fail are named at the end, the others are done;
+- **batch actions**: Ctrl+click (⌘ on a Mac) picks cards, Shift+click picks every card between the last picked one and this one, and **☐ Select** lets plain clicks pick. The bar above the cards then works on all picked ones: **★ Star**, **☆ Unstar**, **⇄ Move…**, **🗑 Delete** (one confirmation), **Pick all shown** (the search and filters apply), **✕ Clear** (or Escape). Dragging a picked card onto a folder moves every picked one. **↶ Undo** after a rename, move or delete takes it back: deleted models wait in a `.diceforge_trash` folder next to the model folder (`models/.diceforge_trash`, the last 10; emptied when ComfyUI starts, so the space comes back; a model folder whose parent can't take the trash, on another drive or a read-only one, deletes at once, without undo). Each file is done in turn; any that fail are named at the end, the others are done;
 - **Right-click** a card for everything its buttons do and more: Use, Info, look up, ★, copy the file name, pick, compare, rename, move, delete.
 - **⧉ Duplicates**: the same file under other names, found by its hash (known once looked up; **Look up all** hashes every file). The card says which file it is the same as; the button shows only the copies, side by side.
 - **⇆ Compare**: two picked cards (or a card and its copy, from its menu) side by side, with what differs marked: name, size, base model, trigger words, your settings, tags, counts, creator.
@@ -815,14 +588,13 @@ Right-click **Load LoRA** (or another node with a LoRA list), **Random LoRA** an
 - **Largest first** in the sort, and the tree shows how much space each folder takes.
 - **The keyboard**: **/** jumps to the search, **Ctrl+A** picks every card shown, **Delete** deletes the picked ones (↶ Undo), **F2** renames the one picked, the menu key or **Shift+F10** opens its menu.
 - **☆ favorites**: the star on a card's picture makes it a favorite (★), and **★ Favorites** under *All LoRAs* in the tree shows only them. The star is kept in the model's Model info on the server, so it is there in every browser and goes with the file when it is renamed, moved or deleted. Every model browser has favorites;
-- a **folder tree** with the number of LoRAs in each folder (subfolders start closed: **▸** opens one, a click on the name shows that folder's LoRAs; **Expand all** / **Collapse all**; the browser remembers which folders are open, and opens the tree to the folder a Random loader uses), a **search** box (file, name, trigger words, tags or creator), a **base model** filter (SDXL, Pony, Illustrious…), a **tag** filter (the tags of the LoRAs looked up, with how many have each) and sorting by name, newest file, base model, most downloaded, most liked or most recently updated on Civitai.
+- a **folder tree** with the number of LoRAs in each folder (subfolders start closed: **▸** opens one, a click on the name shows that folder's LoRAs; **Expand all** / **Collapse all**; the browser remembers which folders are open), a **search** box (file, name, trigger words, tags or creator), a **base model** filter (SDXL, Pony, Illustrious…), a **tag** filter (the tags of the LoRAs looked up, with how many have each) and sorting by name, newest file, base model, most downloaded, most liked or most recently updated on Civitai.
 
 What a card's button does depends on where the browser was opened:
 
 | Opened from | Button | What it does |
 |---|---|---|
 | Load LoRA and other LoRA loaders | **Use** | Puts the LoRA in the node's LoRA list. The current one is marked *In use*. |
-| Random LoRA | **Use folder** (in the tree) | Makes Random LoRA pick from that folder. |
 | CLIP Dual Text Encode | **+ Triggers** | Inserts the LoRA's trigger words where the cursor was last in the positive or negative prompt, like the Wildcard Browser. |
 
 The browser only shows what is already known, so it opens at once even with hundreds of LoRAs. **🔍 Civitai** on a card computes that file's hash and asks Civitai; **Look up all on Civitai** does it for every LoRA not looked up yet, one by one (click again to stop). **🛈 Info** opens the Model info dialog, where you can add your own name and trigger words; the card shows them when the dialog closes.
@@ -833,7 +605,7 @@ The browser only shows what is already known, so it opens at once even with hund
 
 The LoRA, [Checkpoint](#checkpoint-browser) and [Diffusion Model](#diffusion-model-browser) Browsers also manage the files themselves:
 
-- **＋ Find on Civitai** searches Civitai: LoRAs (also LoCon and DoRA) in the LoRA Browser, Checkpoints in the other two: words, a base model, *Highest Rated*, *Most Downloaded* or *Newest*, and NSFW off by default. A card shows the images (R and up blurred until clicked), the creator, downloads and likes, the trigger words, and a list of the versions with their base model. A version you already have, by its sha256 or by its file name, is marked *✓ Already here*. When the browser was opened from a node with a model connected (LoRA Stack), the search starts on that base model.
+- **＋ Find on Civitai** searches Civitai: LoRAs (also LoCon and DoRA) in the LoRA Browser, Checkpoints in the other two: words, a base model, *Highest Rated*, *Most Downloaded* or *Newest*, and NSFW off by default. A card shows the images (R and up blurred until clicked), the creator, downloads and likes, the trigger words, and a list of the versions with their base model. A version you already have, by its sha256 or by its file name, is marked *✓ Already here*.
 - **⬇ Download** saves the version's file in `models/loras` (`models/checkpoints`, `models/diffusion_models`), or in the folder typed in *Save to folder* (`styles/neon`; it is made if needed). The download is written as `name.part` and checked against Civitai's sha256 before it gets its name, so a stopped or damaged download never shows up as a LoRA. It also saves the Civitai data (so Model info and the card know it at once, no hashing) and the first image as `name.preview.png`. The progress is shown at the bottom, with **Stop**; up to 3 downloads run at a time (a fourth is refused: start it again when one is done), and they go on when the dialog is closed. The LoRA lists of the nodes get the new file without a restart.
 - **🔑 API key**: some LoRAs (early access, or ones that need a login) download only with your Civitai API key (Civitai → Account settings → API keys). It is saved in `ComfyUI/user/DiceForge/civitai.json`, or set `CIVITAI_API_KEY` in ComfyUI's environment instead. It is only sent to civitai.com, never to the images' servers, and never shown again in the browser.
 - **⇄** on a card moves the file to another folder: pick one of the folders (or the top folder), or type a new one (made by the move). Dragging a card onto a folder in the tree does the same (onto *All …* for the top folder). Its preview, info files and Model info go with it, as with ✎.
@@ -842,12 +614,11 @@ The LoRA, [Checkpoint](#checkpoint-browser) and [Diffusion Model](#diffusion-mod
 
 #### Checkpoint Browser
 
-The same browser for checkpoints: right-click **Load Checkpoint** (or another node with a checkpoint list) or **Random Checkpoint** and choose **Browse checkpoints**. Cards, previews, folder tree, search, base model filter, sorting and Civitai lookups work as in the [LoRA Browser](#lora-browser).
+The same browser for checkpoints: right-click **Load Checkpoint** (or another node with a checkpoint list) and choose **Browse checkpoints**. Cards, previews, folder tree, search, base model filter, sorting and Civitai lookups work as in the [LoRA Browser](#lora-browser).
 
 | Opened from | Button | What it does |
 |---|---|---|
 | Load Checkpoint and other checkpoint loaders | **Use** | Puts the checkpoint in the node's list. The current one is marked *In use*. |
-| Random Checkpoint | **Use folder** (in the tree) | Makes Random Checkpoint pick from that folder. |
 
 **＋ Find on Civitai**, **✎** and **🗑** work as in the LoRA Browser ([Managing model files](#managing-model-files-find-on-civitai-rename-delete)): the search shows Civitai's Checkpoints.
 
@@ -855,29 +626,19 @@ Your **recommended settings** from Model info (steps, CFG, sampler…) are shown
 
 #### Diffusion Model Browser
 
-The same browser for diffusion models (`models/diffusion_models`, and the older `models/unet`): Flux, Qwen, Wan and other models that come without their text encoders and VAE. Right-click **Load Diffusion Model**, **Load Diffusion Model + CLIP** (or another node with a diffusion model list) or **Random Diffusion Model** and choose **Browse diffusion models**.
+The same browser for diffusion models (`models/diffusion_models`, and the older `models/unet`): Flux, Qwen, Wan and other models that come without their text encoders and VAE. Right-click **Load Diffusion Model** (or another node with a diffusion model list) and choose **Browse diffusion models**.
 
 | Opened from | Button | What it does |
 |---|---|---|
-| Load Diffusion Model, Load Diffusion Model + CLIP and other diffusion model loaders | **Use** | Puts the model in the node's `unet_name` list. The current one is marked *In use*. |
-| Random Diffusion Model | **Use folder** (in the tree) | Makes Random Diffusion Model pick from that folder. |
+| Load Diffusion Model and other diffusion model loaders | **Use** | Puts the model in the node's `unet_name` list. The current one is marked *In use*. |
 
-Cards, previews, folder tree, search, filters, Civitai lookups, **＋ Find on Civitai**, **✎** and **🗑** work as in the other browsers. On **Load Diffusion Model + CLIP**, the right-click menu also has **Browse text encoders** for each of its text encoder lists (`clip_name1`, `clip_name2`). Civitai has no model type of its own for diffusion models: they are *Checkpoints* there, so the search shows Checkpoints. Pick a version whose file is the diffusion model alone (often marked fp8, unet or "model only"); a full checkpoint (with its text encoder and VAE) belongs in the Checkpoint Browser. Downloads go to `models/diffusion_models`, even where ComfyUI also has the older `models/unet`.
+Cards, previews, folder tree, search, filters, Civitai lookups, **＋ Find on Civitai**, **✎** and **🗑** work as in the other browsers. Civitai has no model type of its own for diffusion models: they are *Checkpoints* there, so the search shows Checkpoints. Pick a version whose file is the diffusion model alone (often marked fp8, unet or "model only"); a full checkpoint (with its text encoder and VAE) belongs in the Checkpoint Browser. Downloads go to `models/diffusion_models`, even where ComfyUI also has the older `models/unet`.
 
 #### Text Encoder Browser and VAE Browser
 
-The same browser for the files of `models/text_encoders` and `models/vae`. Right-click **Load CLIP**, **DualCLIPLoader**, **Load Diffusion Model + CLIP** (one entry per text encoder list) and choose **Browse text encoders**, or **Load VAE**, **Load VAE + Decode + Save** and **Random VAE** for **Browse VAEs**. **Use** puts the file in the list the browser was opened for; **Use folder** in the tree sets Random VAE's folder. Cards, folders, search, favorites, Model info, **✎**, **⇄** and **🗑** work as in the other browsers. **＋ Find on Civitai** is in the VAE Browser only: Civitai has no model type for text encoders.
+The same browser for the files of `models/text_encoders` and `models/vae`. Right-click **Load CLIP** or **DualCLIPLoader** (one entry per text encoder list) and choose **Browse text encoders**, or **Load VAE** for **Browse VAEs**. **Use** puts the file in the list the browser was opened for. Cards, folders, search, favorites, Model info, **✎**, **⇄** and **🗑** work as in the other browsers. **＋ Find on Civitai** is in the VAE Browser only: Civitai has no model type for text encoders.
 
 The browsers are offered for every node whose list holds model files, whatever the node pack. They also work when another extension keeps the list in its own form, or when ComfyUI's experimental Asset API replaces the list: then the current file is enough, as for Model info.
-
-## Utility nodes
-
-<img src="DiceForge/web/docs/images/utility_nodes.png" width="976" alt="VAE Decode + Save, Load VAE + Decode + Save and Load Diffusion Model + CLIP in Nodes 2.0">
-
-- **Load VAE + Decode + Save** (`DiceForge/image`, `DiceForge/load_vae_decode_save.py`): Load VAE, VAE Decode and Save Image in one node. It decodes the latent (`samples`) with the VAE picked in `vae_name` and saves PNG files with the workflow under `filename_prefix`, like Save Image, and passes the images on (`images`). The VAE stays loaded between runs while its name stays the same. The `vae` output passes the VAE on (for VAE Encode in a hires fix or inpaint).
-- **VAE Decode + Save** (`DiceForge/image`): the same without Load VAE, with the VAE from its `vae` input (the VAE of Load Checkpoint, Load VAE, Random VAE…).
-- `image_output` decides what both do with the images, as in Easy-Use's samplers: *Hide* (only passed on), *Preview* (shown, not saved), *Save* (saved and shown, the default) or *Hide&Save* (saved, not shown).
-- **Load Diffusion Model + CLIP** (`DiceForge/loaders`, `DiceForge/load_diffusion_model_clip.py`): Load Diffusion Model and Load CLIP in one node, for models that come as separate files (Flux, Anima, Qwen-Image...): the model (`unet_name`) from `models/diffusion_models` and one text encoder (`clip_name1`), or two like DualCLIPLoader when `clip_name2` is set. The CLIP `type` is checked against the number of files before anything loads. Under the advanced inputs: `clip_name2` (a second text encoder; `None` loads only `clip_name1`), `type` (the model the text encoders are for, `stable_diffusion` by default: set it for Flux, Anima, Qwen-Image...), `weight_dtype` (the model's precision) and `device` (where the text encoders run). Outputs: `model` and `clip`, as the two core loaders give them.
 
 ## Development
 
@@ -887,9 +648,9 @@ Two test suites, next to `DiceForge` (not copied into ComfyUI). Both need a Comf
 
 #### Unit tests
 
-The `tests` folder has unit tests for every node and server route: seed modes, prompt syntax and wildcards (txt, yaml, globs, weights, variables, `<lora:>` tags), the resolution nodes (including the preview's rounding against the node's), the random nodes and loaders, LoRA Stack (strengths, groups, trigger words, presets), Model info, the model browsers and model files (Civitai search and downloads, rename, move, delete), KSampler presets, prompt styles, the tag lists and Tag Browser, Danbooru Tag Enhancer (with a stand-in for Danbooru), XY Plot, Variation Seed, Anima NAG (on Anima's own attention), HiresFix (Load VAE), VAE Decode + Save, Dice Grid (keeping cells) and the release script.
+The `tests` folder has unit tests for every node and server route: seed modes, prompt syntax and wildcards (txt, yaml, globs, weights, variables, `<lora:>` tags), the resolution nodes (including the preview's rounding against the node's), Random Image, Model info, the model browsers and model files (Civitai search and downloads, rename, move, delete), KSampler presets, prompt styles, the tag lists and Tag Browser, Danbooru Tag Enhancer (with a stand-in for Danbooru), Variation Seed and the release script.
 
-The `test_properties_*.py` files check rules that must hold for *any* input, with [Hypothesis](https://hypothesis.readthedocs.io) generating hundreds of inputs per rule: every pick comes from its options and is reproducible from the seed; deck deals every option once per round (also within one prompt, across the end of a round); `combinations` lists every possible prompt exactly once; locks, variables, escapes, comments and the comma and space clean-up keep their promises in every seed mode; any text (fuzzed prompt syntax, any Unicode) resolves or stops with a clear error, quickly; every size is a positive multiple of `multiple` and keeps what `rescale` promises; Random Int, Float and Sampler stay in their range; any LoRA Stack data runs or is refused clearly; Dice Grid renders any labels; and no file name from a request reaches outside its folder. `test_robustness.py` damages things on purpose: a seed memory, grid manifest, model info or preset file that is broken, wildcard files in other encodings or deleted while indexed, junk requests to every route (always a 4xx answer, never a server error), many threads at once, the same picks in every Python process, and the frontend's `__` autocomplete knowing the same letters as the server.
+The `test_properties_*.py` files check rules that must hold for *any* input, with [Hypothesis](https://hypothesis.readthedocs.io) generating hundreds of inputs per rule: every pick comes from its options and is reproducible from the seed; deck deals every option once per round (also within one prompt, across the end of a round); `combinations` lists every possible prompt exactly once; locks, variables, escapes, comments and the comma and space clean-up keep their promises in every seed mode; any text (fuzzed prompt syntax, any Unicode) resolves or stops with a clear error, quickly; every size is a positive multiple of `multiple` and keeps what `rescale` promises; and no file name from a request reaches outside its folder. `test_robustness.py` damages things on purpose: a seed memory or model info file that is broken, wildcard files in other encodings or deleted while indexed, junk requests to every route (always a 4xx answer, never a server error), many threads at once, the same picks in every Python process, and the frontend's `__` autocomplete knowing the same letters as the server.
 
 Some test files check the project itself: `test_node_ids.py` (every node id starts with DiceForge, and the package lists every node), `test_event_loop.py` (no route touches a file on the event loop, and the read-modify-write routes hold their locks), `test_frontend_text.py` (the Wildcard Browser's text helpers give what the regular expressions they replaced gave), `test_frontend_functions.py` (the frontend's pure functions, in Node.js), `test_frontend_syntax.py` (every JavaScript file of the frontend and the end-to-end tests parses; on GitHub Actions it also runs before the end-to-end tests, which don't start when it fails), `test_http_read.py` (a body is read to the end, and reading stops past the size limit), `test_docs.py` (every node, input and output is in this README, and every link and picture of it works), `test_node_docs.py` (every node has a description and tooltips, and its help page in ComfyUI is written from them, with its picture and a link to its section of this README: write them again with `DICEFORGE_WRITE_NODE_DOCS=1 python -m pytest tests/test_node_docs.py` after a change), `test_security_scan.py` (what is never allowed in the code: HTML built from text, eval, unsafe yaml, a shell, pickle, TLS without certificate checks; `.github/scripts/security_scan.py`) and `test_review_checks.py` (the checks of a change before it is pushed, `.github/scripts/review_checks.py`).
 
@@ -903,15 +664,15 @@ COMFYUI_PATH=/path/to/ComfyUI python -m pytest tests
 
 `HYPOTHESIS_PROFILE` picks how hard the property tests search: `default` (up to a few hundred inputs per rule, fewer for the slow ones, different ones each run; the whole suite takes about a minute), `ci` (the same inputs every run, as GitHub Actions uses, so a red run is a real bug and not bad luck) or `thorough` (15 times as many, for a long hunt). A failing rule prints the smallest input that breaks it.
 
-Without `COMFYUI_PATH`, the tests look for `ComfyUI` next to this repository. They never touch your ComfyUI: seed memory, model info, presets, grids and saved images go to a temporary folder that is deleted afterwards, the model and wildcard files they need are made in temporary folders, the core model loaders and LoRA patching are replaced by stand-ins (no real model is loaded), and Civitai, the tag lists and Danbooru are never contacted. The checks against the frontend (the preview's rounding, the autocomplete's letters) run when [Node.js](https://nodejs.org) is installed and are skipped otherwise.
+Without `COMFYUI_PATH`, the tests look for `ComfyUI` next to this repository. They never touch your ComfyUI: seed memory, model info, presets and saved images go to a temporary folder that is deleted afterwards, the model and wildcard files they need are made in temporary folders, the core model loaders and LoRA patching are replaced by stand-ins (no real model is loaded), and Civitai, the tag lists and Danbooru are never contacted. The checks against the frontend (the preview's rounding, the autocomplete's letters) run when [Node.js](https://nodejs.org) is installed and are skipped otherwise.
 
 #### End-to-end tests
 
 The `e2e` folder has end-to-end tests with [Playwright](https://playwright.dev): they start a real ComfyUI with DiceForge and drive it like a user would.
 
-- **Workflows** (`api.spec.js`, no browser): workflows queued through ComfyUI's own queue, as the Run button does: every node is loaded, CLIP Dual Text Encode fills in wildcards, yaml keys, weights and variables; deck and combinations deal every option over runs; the same inputs come from ComfyUI's cache until a wildcard file changes; shuffle remembers between runs; the resolution nodes make latents of the right size; VAE Decode + Save writes PNG files with the workflow; Dice Grid saves a finished grid; Random Image loads a folder; Random Sampler's outputs are accepted by KSampler; and the server routes of the Wildcard Browser, Model info, the model browsers and LoRA Stack presets.
-- **Robustness on the real server** (`robustness.spec.js`, no browser): junk HTTP requests to every DiceForge route (always a 4xx answer, never a server error) and names that try to reach outside DiceForge's folders (`../`, absolute paths, encoded slashes: nothing read, written or deleted outside); an error in a node stops only that prompt, with a clear message, and the next prompt runs; prompts with invalid inputs are refused by ComfyUI; the seed memory file damaged or replaced while ComfyUI runs, damaged wildcard (BOM, other encodings, broken yaml), model info, preset and Dice Grid files; many prompts queued at once; every seed mode through the queue (the same seed from ComfyUI's cache with the same prompt, mutate changing one choice per new seed, combinations listing every prompt once); text in any script and emoji; a 50 000-line wildcard.
-- **Browser** (`ui-prompts.spec.js`, `ui-models.spec.js`, `ui-nodes.spec.js`, in both node designs, Nodes 2.0 and classic): every node can be added; the resolution preview; CLIP Dual Text Encode's prompt history, syntax highlighting, `__` and `<lora:` autocomplete, tag autocomplete, Tag Browser and prompt styles; the Wildcard Browser; Model info and **Use these settings**; every model browser (Civitai search and downloads, batch actions, favorites, moving files); LoRA Stack (adding from the browser, the rows' ⋯ menus: 🎲, groups with their headers, 🏷 trigger words; the on/off switch, a missing file, the base model marks, presets, reloading the workflow); KSampler presets; XY Plot's row, menu (Set Run with the batch count) and plot plan; Dice Grid's kept cells; LoRA Stack, Random LoRA, Variation Seed and Anima NAG bypassed, passing the model and CLIP on; Random Image's preview; Danbooru Tag Enhancer's row, window and menu; a workflow run from the page, and the nodes' last runs (prompt history, Danbooru post, Random Image's file) kept out of the workflow its images get; node heights (advanced inputs, workflows saved too tall, previews as tall as their content, a height the user dragged kept after a reload); and every node, new and from a workflow saved too tall, checked for empty areas and cut-off content. `ui-robustness.spec.js`, in both designs too: every DiceForge node keeps every value through saving and loading a workflow twice; damaged workflows (too few, too many or wrong values, junk LoRA Stack data) open without breaking the page; copied nodes are independent; after a failed run the page keeps working; the Wildcard Browser marks an unreadable file; the autocomplete with the mouse, in the negative prompt and after another wildcard; random series of changes to both resolution nodes, after which the preview must show exactly the size the run makes; 64 nodes at once. Any error in the page fails the test.
+- **Workflows** (`api.spec.js`, no browser): workflows queued through ComfyUI's own queue, as the Run button does: every node is loaded, CLIP Dual Text Encode fills in wildcards, yaml keys, weights and variables; deck and combinations deal every option over runs; the same inputs come from ComfyUI's cache until a wildcard file changes; shuffle remembers between runs; the resolution nodes make latents of the right size; Random Image loads a folder; Variation Seed's outputs are accepted by KSampler; and the server routes of the Wildcard Browser, Model info and the model browsers.
+- **Robustness on the real server** (`robustness.spec.js`, no browser): junk HTTP requests to every DiceForge route (always a 4xx answer, never a server error) and names that try to reach outside DiceForge's folders (`../`, absolute paths, encoded slashes: nothing read, written or deleted outside); an error in a node stops only that prompt, with a clear message, and the next prompt runs; prompts with invalid inputs are refused by ComfyUI; the seed memory file damaged or replaced while ComfyUI runs, damaged wildcard (BOM, other encodings, broken yaml), and model info files; many prompts queued at once; every seed mode through the queue (the same seed from ComfyUI's cache with the same prompt, mutate changing one choice per new seed, combinations listing every prompt once); text in any script and emoji; a 50 000-line wildcard.
+- **Browser** (`ui-prompts.spec.js`, `ui-models.spec.js`, `ui-nodes.spec.js`, in both node designs, Nodes 2.0 and classic): every node can be added; the resolution preview; CLIP Dual Text Encode's prompt history, syntax highlighting, `__` and `<lora:` autocomplete, tag autocomplete, Tag Browser and prompt styles; the Wildcard Browser; Model info and **Use these settings**; every model browser (Civitai search and downloads, batch actions, favorites, moving files); KSampler presets; Variation Seed bypassed, passing the model on; Random Image's preview; Danbooru Tag Enhancer's row, window and menu; a workflow run from the page, and the nodes' last runs (prompt history, Danbooru post, Random Image's file) kept out of the workflow its images get; node heights (advanced inputs, workflows saved too tall, previews as tall as their content, a height the user dragged kept after a reload); and every node, new and from a workflow saved too tall, checked for empty areas and cut-off content. `ui-robustness.spec.js`, in both designs too: every DiceForge node keeps every value through saving and loading a workflow twice; damaged workflows (too few, too many or wrong values) open without breaking the page; copied nodes are independent; after a failed run the page keeps working; the Wildcard Browser marks an unreadable file; the autocomplete with the mouse, in the negative prompt and after another wildcard; random series of changes to both resolution nodes, after which the preview must show exactly the size the run makes; 64 nodes at once. Any error in the page fails the test.
 - **ComfyUI as DiceForge uses it** (`contract.spec.js`, in both designs): the ComfyUI internals the frontend relies on, each test naming one and the files that use it: the margin and sizing of DOM widgets in the classic canvas, the rows and body of a node in Nodes 2.0, the extension hooks (node menus, loading a workflow), the run events, the call that queues a run (`api.queuePrompt`), the settings. On the weekly run against ComfyUI master, a failure here says what an update changed.
 - **Old workflows** (`compat.spec.js`, in both designs): a workflow saved with each published release (`e2e/workflows/<version>.json`, every DiceForge node with every widget away from its default) opens with every node, every widget value under its name, and every input of the prompt it sends to the server. There is none before the first release: until then, changes that break old workflows are fine.
 

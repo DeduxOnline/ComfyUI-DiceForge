@@ -37,37 +37,27 @@ def one_line(text):
     return text.replace("\n", " ")
 
 
-# Inputs a node's own frontend hides and replaces: LoRA Stack's rows are kept in loras (web/lora_stack.js), and NOTES says what is shown instead.
-HIDDEN = {("DiceForgeLoraStack", "loras")}
 # What a node has besides its inputs: buttons, panels and menu tools of its frontend, and the warnings a short page must not lose.
 NOTES = {
     "DiceForgeCLIPDualTextEncode": "Its right-click menu has the prompt tools in three groups. *Write:* **Syntax guide**, **Selection → new wildcard…**, "
         "**Prompt styles**. *Browse:* **Wildcards**, **Tags**, **LoRAs** (to insert trigger words), **Prompt history**. *Set up:* **Tag lists** "
         "(download the autocomplete's tag lists).",
-    "DiceForgeLoraStack": "The LoRAs are rows on the node: **⋮⋮** (drag to reorder), on/off, the LoRA (click its name to pick another one), "
-        "the strength, the group's letter and **⋯** (or right-click the row): **ℹ Model info**, **🏷 Trigger words**, **🎴 Pick another LoRA…**, "
-        "the group (A–D), **🎲 Random strength** and **✕ Remove**. A group's rows stand under its header (how many each run uses). "
-        "**＋ Add LoRA** opens the LoRA Browser; *Separate CLIP strength* is under the rows.",
-    "DiceForgeGrid": "Under the node, the cells of the grid: click one to star it (**★**); **💾 Save N kept** saves the starred ones at full size, "
-        "with the workflow of their own run; **↺** on a cell opens the workflow of its run.",
-    "DiceForgeXYPlot": "The node shows the plot's size and the cell the next run makes; `index` counts up after each run. Its right-click menu has "
-        "**Set Run to N cells, from index 0** (`index` and ComfyUI's batch count, then click **Run**) and **Show the plot plan…**. "
-        "Connect `seed` to KSampler, or set KSampler's *control after generate* to *fixed*: otherwise every cell gets another seed.",
-    "DiceForgeDanbooruEnhancer": "Under its inputs, one row about the last run (*Last run: 2 posts, +7 tags*). Click it, or **Danbooru posts of the "
+    "DiceForgeDanbooruEnhancer": "For now the node is not in the node library: it is deprecated, so the library and search hide it, and "
+        "a workflow that has one keeps working.\n\nUnder its inputs, one row about the last run (*Last run: 2 posts, +7 tags*). Click it, or **Danbooru posts of the "
         "last run…** in the node's menu, for a window with the posts' pictures (click one to open the post; pictures that aren't general are "
         "blurred until clicked), the added tags (**Copy tags**), what it searched, and **Keep these posts (fixed)**. **Copy the added tags** "
         "is in the menu too.",
 }
 
 
-# A list type is a combo with every option (Random Sampler's sampler_name), and a DynamicCombo a combo that adds inputs: both are COMBO.
+# A list type is a combo with every option (a sampler list), and a DynamicCombo a combo that adds inputs: both are COMBO.
 def type_of(item):
     return "COMBO" if not isinstance(item.io_type, str) or isinstance(item, io.DynamicCombo.Input) else item.io_type
 
 
 def default_of(item):
-    """A widget's default as the node starts with it. Not a model list's: it comes from this computer's models folder (HiresFix's model_name
-    is the first upscale model there, None on GitHub Actions), and the page would differ from one computer to another."""
+    """A widget's default as the node starts with it. Not a model list's: it comes from this computer's models folder (an upscale model
+    list starts with the first model there, None on GitHub Actions), and the page would differ from one computer to another."""
     value = getattr(item, "default", None)
     if not isinstance(item, io.WidgetInput) or item.force_input or value is None or value == "" or isinstance(item, io.DynamicCombo.Input):
         return ""
@@ -91,8 +81,6 @@ def item_line(name, item, *details):
 def input_list(schema, items):
     lines = []
     for item in items:
-        if (schema.node_id, item.id) in HIDDEN:
-            continue
         socket = not isinstance(item, io.WidgetInput) or item.force_input
         default = default_of(item)
         lines.append(item_line(item.id, item, "optional" if item.optional and socket else None, default and "default " + default))
@@ -111,7 +99,7 @@ def output_list(items):
     return "\n".join(item_line(item.display_name or item.id, item) for item in items)
 
 
-# The node's picture: the first of its README section, else one that names it (Random Sampler and Dice Grid share another node's picture).
+# The node's picture: the first of its README section, else one that names it (nodes shown together share a picture).
 def picture_of(schema, slug):
     return PICTURE.search(section(slug)) or next((found for found in PICTURE.finditer(README) if schema.display_name in found.group(2)), None)
 
@@ -133,7 +121,6 @@ def schema_page(schema):
 
 def pages():
     found = {f"{schema.node_id}.md": schema_page(schema) for schema in SCHEMAS}
-    found["DiceForgeWildcardNote.md"] = help_page(section(slug_of("Wildcard Note"))) # A frontend node (web/wildcard_note.js), with no schema.
     return found
 
 

@@ -4,22 +4,9 @@ from comfy_api.latest import ComfyExtension
 from .clip_text_encode_pos_neg import CLIPTextEncodePositiveNegative, WildcardsToText
 from .sdxl_resolution_list_latent import SDXLResolutionListLatent
 from .resolution_selector_random_latent import ResolutionSelectorRandomLatent
-from .random_int import RandomIntSeedModes
-from .random_float import RandomFloatSeedModes
-from .random_lora import RandomLoraLoader
-from .random_checkpoint import RandomCheckpointLoader
-from .random_diffusion_model import RandomDiffusionModelLoader
 from .random_image import RandomImageLoader
-from .dice_grid import DiceGrid
-from .random_sampler import RandomSampler
-from .random_vae import RandomVAELoader
-from .load_vae_decode_save import LoadVAEDecodeSave, VAEDecodeSave
-from .load_diffusion_model_clip import LoadDiffusionModelCLIP
-from .lora_stack import LoraStack
-from .hires_upscale import HiresUpscale
 from .danbooru_enhancer import DanbooruTagEnhancer
 from .variation_seed import VariationSeed
-from .xy_plot import XYPlot # Also the route of its preview on the node (web/xy_plot.js).
 from . import model_info # Server routes of the Model info dialog (web/model_info.js).
 from . import wildcards_api # Server routes of the Wildcard Browser and the __ autocomplete (web/wildcards.js).
 from . import tag_autocomplete # Server routes of the Danbooru / e621 tag autocomplete (web/tag_autocomplete.js).
@@ -31,6 +18,6 @@ WEB_DIRECTORY = "./web" # Frontend extension: the nodes' previews and panels, th
 class DiceForgeExtension(ComfyExtension):
     @override
     async def get_node_list(self):
-        return [SDXLResolutionListLatent, ResolutionSelectorRandomLatent, CLIPTextEncodePositiveNegative, WildcardsToText, RandomIntSeedModes, RandomFloatSeedModes, RandomLoraLoader, RandomCheckpointLoader, RandomDiffusionModelLoader, RandomImageLoader, DiceGrid, RandomSampler, RandomVAELoader, LoadVAEDecodeSave, VAEDecodeSave, LoadDiffusionModelCLIP, LoraStack, XYPlot, VariationSeed, HiresUpscale, DanbooruTagEnhancer]
+        return [SDXLResolutionListLatent, ResolutionSelectorRandomLatent, CLIPTextEncodePositiveNegative, WildcardsToText, RandomImageLoader, VariationSeed, DanbooruTagEnhancer]
 async def comfy_entrypoint():
     return DiceForgeExtension()

@@ -72,10 +72,9 @@ DiceForge nodes should feel like ComfyUI's own (https://docs.comfy.org/basic-con
 
 - **A node is a function:** typed inputs and widgets, its work, typed outputs. Its body holds inputs and parameters. Before adding a panel
   in a node (a DOM widget), see whether a menu entry, a window, an output or a tooltip does the job: the last run's prompts under CLIP
-  Dual Text Encode were removed for that (2026-10-23; they are in Prompt history). The panels there now (Random Image, LoRA Stack, Dice
-  Grid) are the node's own work; change them only when the author asks (LoRA Stack's rows: a switch, the strength, a ⋯ menu for the rest,
-  group headers; 2026-10-28). Danbooru Tag Enhancer and XY Plot keep one row (the last run, the plot and its next cell), and the rest
-  opens in a window from the node's menu; XY Plot runs with ComfyUI's Run (2026-10-28).
+  Dual Text Encode were removed for that (2026-10-23; they are in Prompt history). The panel there now (Random Image)
+  is the node's own work; change it only when the author asks. Danbooru Tag Enhancer (deprecated for now) keeps one row about the last
+  run, and the rest opens in a window from the node's menu.
 - **Core types on the links** (`MODEL`, `CLIP`, `VAE`, `CONDITIONING`, `LATENT`, `IMAGE`, `MASK`, `INT`, `FLOAT`, `STRING`, `BOOLEAN`, and `COMBO` for a list
   input such as KSampler's sampler), so the colors and connections are the ones users know. No look-alike types of our own.
 - **The user owns the look:** title, color and size. DiceForge never fits a node's height to its content (2026-11-11): a node keeps the size the user set.
@@ -87,7 +86,7 @@ DiceForge nodes should feel like ComfyUI's own (https://docs.comfy.org/basic-con
   entries with `addPromptMenuItems` (`wildcards.js`). The Nodes 2.0 menu has no submenu in a submenu: open a `menu.js` menu instead
   (`showMenuAtPointer`).
 - **Modes:** a node runs when its inputs change, so a random node says when it must run again (`fingerprint_inputs`). Bypass passes
-  inputs to outputs of the same type: loader-like nodes (LoRA Stack: `model`, `clip`) stay usable bypassed (`e2e/ui-nodes.spec.js` checks the model nodes).
+  inputs to outputs of the same type: a node on the model line (Variation Seed) stays usable bypassed (`e2e/ui-nodes.spec.js` checks the model nodes).
 - **Workflows people get** (templates, examples) use only core and DiceForge nodes, so nothing shows as missing.
 
 ## Code
@@ -117,8 +116,7 @@ DiceForge nodes should feel like ComfyUI's own (https://docs.comfy.org/basic-con
   - Nodes are V3 (`io.ComfyNode`), registered in `DiceForge/__init__.py` alone (`tests/test_node_ids.py` checks it lists every node). Modules with routes have `register_routes()`, run at import.
   - A node's preview gets its run's data from `ui={"dice_forge_…": [...]}`; the frontend keeps it in `node.properties`, so it travels with
     the workflow.
-  - The prompt tools work on the text fields of `PROMPT_NODES` (`wildcards.js`, also the autocomplete and the wildcard list). Wildcard
-    Note is a frontend-only node (`wildcard_note.js`). The Wildcard Browser window is `wildcard_browser.js`, with its editor
+  - The prompt tools work on the text fields of `PROMPT_NODES` (`wildcards.js`, also the autocomplete and the wildcard list). The Wildcard Browser window is `wildcard_browser.js`, with its editor
     (`wildcard_editor.js`) and Find and replace (`wildcard_replace.js`); its cards mode stays in the window, which shares their state.
 - `ComfyUI/AGENTS.md`, which Claude Code shows when files of ComfyUI are read, holds the rules of ComfyUI's own code, not DiceForge's.
 - **Text is shown as text** (`element()`), never as HTML. Links to new tabs open with `noopener`. `.github/scripts/security_scan.py`, run by
@@ -173,6 +171,12 @@ Development → Agents). The author's computer has no Node.js: run `e2e/qa` ther
 - **CI from here:** `gh` may not be on the PATH: `"C:\Program Files\GitHub CLI\gh.exe" run list`,
   `run view <id> --log-failed`, `run view --job <id> --log`.
 
+## The `simple-version` branch
+
+A cut-down pack (2026-12-03, tag `Simple` marks the commit before the cut): the prompt nodes, the two resolution nodes, Random Image and
+Variation Seed; Danbooru Tag Enhancer is deprecated. Don't bring the removed nodes back without being asked. Pushes here don't start CI:
+`gh workflow run tests.yml --ref simple-version`.
+
 ## Where the work stands (October 2026)
 
 Update this section as the steps get done, and remove it when they all are.
@@ -188,7 +192,7 @@ Update this section as the steps get done, and remove it when they all are.
        resolution preview), and has an `Icon` (`docs/icon.png`). A newer minimum: check it the same way, with `comfyui_ref`. `Banner`
        (21:9) is still missing.
      - `example_workflows/` at the repository root: workflow JSON files, each with a `.jpg` of the same name, that ComfyUI's template
-       browser shows as a DiceForge section (an Anima text-to-image like the author's `Anima_DiceForge`, an SDXL one, an XY Plot).
+       browser shows as a DiceForge section (an Anima text-to-image like the author's `Anima_DiceForge`, an SDXL one).
      - Done: node help, `DiceForge/web/docs/<node id>.md` written from the schema and the README (`tests/test_node_docs.py`). Left: pages in other
        languages (`<node id>/<locale>.md`).
      - Optional: `subgraphs/` (blueprints in the subgraph browser), `locales/` (node, input and tooltip names in other languages).
