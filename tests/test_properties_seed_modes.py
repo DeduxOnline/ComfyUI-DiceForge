@@ -9,13 +9,22 @@ import pytest
 from hypothesis import assume, given, settings, strategies as st
 from DiceForge import seed_modes
 from DiceForge.seed_modes import (BalancedPicker, DeckPicker, RandomPicker, SeedMemory, ShufflePicker, deck_cards,
-                                  make_picker, pick_label, stable_seed)
+                                  random_pick, stable_seed)
 scaled = lambda count: max(1, count * settings.default.max_examples // 200) # Explicit budgets follow the profile (thorough: 15 times).
 
 names = st.lists(st.text(alphabet="abcdefghijklmnopqrstuvwxyz0123456789 _-", min_size=1, max_size=8), min_size=1, max_size=12, unique=True)
 weights = st.floats(min_value=0.0, max_value=10.0, allow_nan=False, allow_infinity=False)
 seeds = st.integers(min_value=0, max_value=2 ** 64 - 1)
-MODES = ["random", "deck", "shuffle", "balanced", "sequential"]
+
+
+def make_picker(mode, seed):
+    if mode == "deck":
+        return DeckPicker(random.Random(seed), seed, {})
+    if mode == "shuffle":
+        return ShufflePicker(seed)
+    if mode == "balanced":
+        return BalancedPicker(seed)
+    return RandomPicker(random.Random(seed))
 
 
 def weighted_list(draw_names, draw_weights):
@@ -174,8 +183,8 @@ def test_balanced_long_run_matches_the_weights_and_nothing_waits_too_long(weight
 
 
 @given(labels=names, seed=seeds)
-def test_pick_label_sequential_is_the_seed_position(labels, seed):
-    assert pick_label(labels, None, seed) == labels[seed % len(labels)]
+def test_random_pick_is_one_of_the_labels_and_follows_the_seed(labels, seed):
+    assert random_pick(labels, seed) in labels and random_pick(labels, seed) == random_pick(labels, seed)
 
 
 @given(parts=st.lists(st.one_of(st.text(), st.integers(), st.floats(allow_nan=False)), max_size=5))

@@ -108,7 +108,7 @@ DiceForge nodes should feel like ComfyUI's own (https://docs.comfy.org/basic-con
   draws only on a change, and they see a change from anywhere (a loaded workflow, a test, another extension), which hooks would miss.
   Measured slowness with hundreds of nodes is the frontend's (the `perf` agent, 2026-10-23).
 - **Where things are:**
-  - `seed_modes.py`: the pickers every random node uses, and the seed memory (SQLite in `user/DiceForge`). Every mode gives the same result
+  - `seed_modes.py`: the pickers of the prompt nodes' seed modes (sizes and Random Image only `random_pick`), and the seed memory (SQLite in `user/DiceForge`). Every mode gives the same result
     for the same seed.
   - `clip_text_encode_pos_neg.py`: the prompt syntax (choices, wildcards, variables, `<lora:>`) and `fill_in`, also used by Wildcards to
     Text, Danbooru Tag Enhancer and the Wildcard Browser's previews. `wildcards_api.py`: the Wildcard Browser's routes, yaml edits that keep

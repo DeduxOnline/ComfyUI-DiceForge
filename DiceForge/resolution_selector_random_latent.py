@@ -2,7 +2,7 @@ import logging
 import math
 import nodes
 from comfy_api.latest import io
-from .seed_modes import MEMORY, SEED_MODES, SEED_MODE_TOOLTIP, make_picker, pick_label
+from .seed_modes import random_pick
 # Aspect ratios for the canvas, in the "W:H (Name)" form the frontend resolution preview reads.
 ASPECT_RATIOS = {
     "1:1 (Square)": (1, 1),
@@ -78,13 +78,6 @@ class ResolutionSelectorRandomLatent(io.ComfyNode):
                     tooltip="Number of images to generate in a batch.",
                     advanced=True,
                 ),
-                io.Combo.Input(
-                    "randomizer_mode",
-                    options=SEED_MODES,
-                    default="random",
-                    tooltip=SEED_MODE_TOOLTIP,
-                    advanced=True,
-                ),
             ],
             # Outputs for the node: the empty latent batch, its width and height in pixels.
             outputs=[
@@ -105,17 +98,15 @@ class ResolutionSelectorRandomLatent(io.ComfyNode):
         )
     # Main method to get the resolution based on the selected option, applying randomization as needed, then building the empty latent with Empty Latent Image.
     @classmethod
-    def execute(cls, aspect_ratio, megapixels=1.0, seed=0, multiple=8, batch=1, randomizer_mode="random", preview=None):
-        picker = make_picker(randomizer_mode, seed) # How random picks follow the seed (random: reproducible, same picks as before seed modes existed).
+    def execute(cls, aspect_ratio, megapixels=1.0, seed=0, multiple=8, batch=1, preview=None):
         # Switching logic to determine the aspect ratio based on the selected option, handling listed random and chaos options appropriately.
         if aspect_ratio in RANDOM_LISTED:
-            w_ratio, h_ratio = ASPECT_RATIOS[pick_label([name for name, ratio in ASPECT_RATIOS.items() if ratio in RANDOM_LISTED[aspect_ratio]], picker, seed)]#Returning a random aspect ratio from the list.
+            w_ratio, h_ratio = ASPECT_RATIOS[random_pick([name for name, ratio in ASPECT_RATIOS.items() if ratio in RANDOM_LISTED[aspect_ratio]], seed)]#Returning a random aspect ratio from the list.
         else:
             w_ratio, h_ratio = ASPECT_RATIOS[aspect_ratio]#Returning the fixed aspect ratio for standard options.
         width, height = cls.size_for_ratio(w_ratio, h_ratio, megapixels, multiple)
-        MEMORY.save()
         logging.info(
-            f"[DiceForge] Resolution Selector (Random, Latent) | Size: {width}x{height} ({width * height / (1024 * 1024):.2f} MP) | Aspect: {aspect_ratio} | Multiple: {multiple} | Seed: {seed} ({randomizer_mode}) | Batch: {batch}"
+            f"[DiceForge] Resolution Selector (Random, Latent) | Size: {width}x{height} ({width * height / (1024 * 1024):.2f} MP) | Aspect: {aspect_ratio} | Multiple: {multiple} | Seed: {seed} | Batch: {batch}"
         )
         latent = nodes.EmptyLatentImage().generate(width, height, batch)[0]
         # The size of this run, with the settings it came from, for the preview of random options in the frontend extension.

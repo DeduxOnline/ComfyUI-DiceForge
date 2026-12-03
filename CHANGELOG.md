@@ -101,6 +101,9 @@ nodes and features, a patch for fixes. Each version is a [release on GitHub](htt
   tests wait for what they check instead of a fixed time.
 
 ### Removed
+- The seed modes outside the prompts: SDXL Resolution List's and Resolution Selector's `randomizer_mode` and Random Image's `seed_mode`.
+  They pick at random from the seed, as their `random` mode did (the same seed gives the same size or image). A workflow saved with Random
+  Image before this has its values shifted: set its `path` empty again.
 - This version keeps the prompt tools, the two resolution nodes, Random Image and Variation Seed. Removed: Random Int, Random Float,
   Random Sampler, Random LoRA, Random Checkpoint, Random Diffusion Model, Random VAE, LoRA Stack and its presets, HiresFix (Load VAE),
   XY Plot, Dice Grid, Wildcard Note, Load Diffusion Model + CLIP, Load VAE + Decode + Save and VAE Decode + Save, with the model browsers'

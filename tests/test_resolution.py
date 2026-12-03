@@ -17,8 +17,8 @@ def by_percentage(percent):
     return {"rescale": "by percentage", "percent": percent}
 
 
-def sdxl(group, size, seed=0, rescale=None, multiple=8, batch=1, mode="random"):
-    latent, width, height = SDXL.execute({"resolution": group, "size": size}, seed, rescale or by_percentage(100), multiple, batch, mode).result
+def sdxl(group, size, seed=0, rescale=None, multiple=8, batch=1):
+    latent, width, height = SDXL.execute({"resolution": group, "size": size}, seed, rescale or by_percentage(100), multiple, batch).result
     return latent, width, height
 
 
@@ -82,16 +82,9 @@ def test_high_res_sizes():
 
 
 @pytest.mark.parametrize("group", list(RANDOM_LISTED))
-def test_random_listed_only_picks_listed_sizes_and_deck_deals_all_of_them(group):
+def test_random_listed_only_picks_listed_sizes(group):
     listed = RANDOM_LISTED[group]
-    dealt = [sdxl("Random", group, seed=seed, mode="deck")[1:3] for seed in range(len(listed))]
-    assert sorted(dealt) == sorted(listed)
     assert all(sdxl("Random", group, seed=seed)[1:3] in listed for seed in range(30))
-
-
-def test_random_sequential_goes_in_order():
-    listed = RANDOM_LISTED["Any Listed"]
-    assert [sdxl("Random", "Any Listed", seed=seed, mode="sequential")[1:3] for seed in range(len(listed))] == listed
 
 
 def test_an_old_node_without_a_group_is_a_clear_error():
@@ -104,12 +97,6 @@ def test_the_run_reports_its_size_for_the_preview():
     last = out.ui["dice_forge_last_size"][0]
     assert (last["width"], last["height"], last["group"], last["size"]) == (out.result[1], out.result[2], "Random", "Any Listed")
     assert (last["rescale"], last["percent"], last["rescale_width"], last["longer_side"]) == ("by percentage", 150, None, None)
-
-
-@pytest.mark.parametrize("mode", ["shuffle", "balanced"])
-def test_remembering_modes_give_a_seed_its_size_again(mode):
-    sizes = {seed: Selector.execute("Random Any", seed=seed, randomizer_mode=mode).result[1:3] for seed in range(8)}
-    assert {seed: Selector.execute("Random Any", seed=seed, randomizer_mode=mode).result[1:3] for seed in (7, 2, 0)} == {seed: sizes[seed] for seed in (7, 2, 0)}
 
 
 def test_selector_fixed_ratio_and_megapixels():

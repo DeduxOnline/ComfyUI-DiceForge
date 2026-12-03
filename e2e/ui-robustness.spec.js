@@ -9,8 +9,8 @@ const ALL_NODES = ["DiceForgeSDXLResolutionList", "DiceForgeResolutionSelector",
   "DiceForgeVariationSeed", "DiceForgeDanbooruEnhancer"];
 // Values that differ from the defaults, so a value lost on the way shows.
 const CHANGES = {
-  DiceForgeSDXLResolutionList: { resolution: "High-Res", "resolution.size": "1152 x 1536", seed: 123456789, rescale: "to longest side", "rescale.longer_side": 2048, multiple: 64, batch: 3, randomizer_mode: "deck" },
-  DiceForgeResolutionSelector: { aspect_ratio: "Random Portrait", megapixels: 2.3, seed: 42, multiple: 32, batch: 2, randomizer_mode: "balanced" },
+  DiceForgeSDXLResolutionList: { resolution: "High-Res", "resolution.size": "1152 x 1536", seed: 123456789, rescale: "to longest side", "rescale.longer_side": 2048, multiple: 64, batch: 3 },
+  DiceForgeResolutionSelector: { aspect_ratio: "Random Portrait", megapixels: 2.3, seed: 42, multiple: 32, batch: 2 },
   DiceForgeCLIPDualTextEncode: { positive: "портрет, {a|b} __color__ 🎲\nвторая строка", negative: "нет, ${x}", seed: 9007199254740991, seed_mode: "mutate", trim: false },
 };
 const values = (page, id) => page.evaluate((id) => Object.fromEntries(window.app.graph.getNodeById(id).widgets

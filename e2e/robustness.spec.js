@@ -13,7 +13,7 @@ const clip = (positive, negative = "", { seed = 0, mode = "random" } = {}) => ({
   3: { class_type: "PreviewAny", inputs: { source: ["1", 4] } },
 });
 const sdxl = (inputs) => ({
-  1: { class_type: "DiceForgeSDXLResolutionList", inputs: { resolution: "Standard", "resolution.size": "1024 x 1024", seed: 0, rescale: "by percentage", "rescale.percent": 100, multiple: 8, batch: 1, randomizer_mode: "random", ...inputs } },
+  1: { class_type: "DiceForgeSDXLResolutionList", inputs: { resolution: "Standard", "resolution.size": "1024 x 1024", seed: 0, rescale: "by percentage", "rescale.percent": 100, multiple: 8, batch: 1, ...inputs } },
   2: { class_type: "PreviewAny", inputs: { source: ["1", 1] } },
   3: { class_type: "PreviewAny", inputs: { source: ["1", 2] } },
 });
@@ -117,7 +117,7 @@ test.describe("@api robustness on the real server", () => {
       [clip("__nope_e2e__"), "Wildcard __nope_e2e__ not found"],
       [clip("{" + "{".repeat(80) + "a" + "}".repeat(81)), "nested too deep"],
       [clip("__outfit/${who}__"), "uses ${who}, which is not set"],
-      [{ 1: { class_type: "DiceForgeRandomImage", inputs: { folder: "(all)", seed: 0, seed_mode: "random", path: basePath("nowhere") } },
+      [{ 1: { class_type: "DiceForgeRandomImage", inputs: { folder: "(all)", seed: 0, path: basePath("nowhere") } },
         2: { class_type: "PreviewAny", inputs: { source: ["1", 2] } } }, "Random Image"],
     ];
     for (const [prompt, message] of failures) {

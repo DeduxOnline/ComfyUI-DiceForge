@@ -15,7 +15,6 @@ Under **Show advanced inputs** on the node (Nodes 2.0), or **Show Advanced** in 
 
 - `multiple` (INT, default `8`): Round width and height to a multiple of this value (8 for the VAE, 64 for SDXL training buckets).
 - `batch` (INT, default `1`): Number of images to generate in a batch.
-- `randomizer_mode` (COMBO, default `random`): How random sizes change from run to run. random: every pick is independent, so the same size can come up again soon. deck: the seed steps through a shuffled order; with control after generate on increment, every size comes once before any repeats. Reproducible. shuffle: like shuffle in a music player, the node remembers the sizes already used and picks from the rest with each new seed (increment or randomize); remembered in a file, so it continues after a restart. The same seed gives the same size again. balanced: a size just picked gets a low chance, and sizes not picked for a while get a higher one, so repeats are rare but possible. Remembered in a file. The same seed gives the same size again. sequential: the seed is the position in the list, so seeds 0, 1, 2... go through the sizes in order. Reproducible.
 
 ## Outputs
 

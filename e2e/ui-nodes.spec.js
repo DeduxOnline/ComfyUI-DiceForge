@@ -110,7 +110,7 @@ for (const vue of [true, false]) {
 
     test("Random Image shows the picked image, its file and seed, also from the cache and after a reload", async ({ page, request }) => {
       const [image, name] = await addNodes(page, [
-        { type: "DiceForgeRandomImage", widgets: { folder: "e2e", seed: 1, control_after_generate: "fixed", seed_mode: "sequential" } },
+        { type: "DiceForgeRandomImage", widgets: { folder: "e2e", seed: 1, control_after_generate: "fixed" } },
         { type: "PreviewAny", pos: [500, 40] },
       ]);
       await connect(page, image, 2, name, 0);
@@ -120,7 +120,7 @@ for (const vue of [true, false]) {
       const history = Object.values(await (await request.get("/history?max_items=1")).json())[0];
       const file = history.outputs[String(name)].text[0]; // e2e/red.png or e2e/blue.png, by the seed.
       await expect(panel.locator(".file")).toHaveText(file);
-      await expect(panel.locator(".head")).toHaveText("Last run · seed 1 (sequential)");
+      await expect(panel.locator(".head")).toHaveText("Last run · seed 1");
       await expect(panel.locator(".size")).toHaveText(file.endsWith("red.png") ? "32 × 16 · input/e2e" : "16 × 24 · input/e2e");
       await expect(panel.locator("img")).toHaveJSProperty("naturalWidth", file.endsWith("red.png") ? 32 : 16); // From the input folder.
       await page.evaluate((id) => { delete window.app.graph.getNodeById(id).properties.dice_forge_image; }, image);
@@ -134,9 +134,9 @@ for (const vue of [true, false]) {
     });
 
     test("Random Image's picked image: a click opens it full size, the file name copies it, a file that is gone says so", async ({ page }) => {
-      const [image] = await addNodes(page, [{ type: "DiceForgeRandomImage", widgets: { folder: "e2e", seed: 1, control_after_generate: "fixed", seed_mode: "sequential" } }]);
+      const [image] = await addNodes(page, [{ type: "DiceForgeRandomImage", widgets: { folder: "e2e", seed: 1, control_after_generate: "fixed" } }]);
       const panel = page.locator(".dfip").first();
-      const pick = (file, width) => ({ file, folder: "e2e", seed: 1, seed_mode: "sequential", width, height: width / 2, frames: 1, view: { filename: file, subfolder: "e2e", type: "input" } });
+      const pick = (file, width) => ({ file, folder: "e2e", seed: 1, width, height: width / 2, frames: 1, view: { filename: file, subfolder: "e2e", type: "input" } });
       await page.evaluate(([id, result]) => window.app.graph.getNodeById(id).onExecuted({ dice_forge_image: [result] }), [image, pick("red.png", 32)]);
       await expect(panel.locator("img")).toHaveJSProperty("naturalWidth", 32);
       const opened = page.context().waitForEvent("page");
@@ -167,7 +167,7 @@ for (const vue of [true, false]) {
       await page.evaluate((ids) => { // As a drag of the corner: the frontend sets the size.
         for (const id of ids) { const node = window.app.graph.getNodeById(id); node.setSize([node.size[0], 700]); }
       }, [plain, image]);
-      await page.evaluate((id) => window.app.graph.getNodeById(id).onExecuted({ dice_forge_image: [{ seed: 1, seed_mode: "random" }] }), image);
+      await page.evaluate((id) => window.app.graph.getNodeById(id).onExecuted({ dice_forge_image: [{ seed: 1 }] }), image);
       const workflow = await page.evaluate(() => window.app.graph.serialize());
       await page.evaluate(async (data) => { window.app.graph.clear(); await window.app.loadGraphData(data); }, workflow);
       await drawn(page);

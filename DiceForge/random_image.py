@@ -8,7 +8,7 @@ import node_helpers
 from PIL import Image, ImageOps, ImageSequence
 from comfy_api.latest import InputImpl, io, ui
 from .model_lists import ALL_FOLDERS, image_folders, images_in_folder
-from .seed_modes import MEMORY, SEED_MODES, make_picker, pick_label, seed_mode_tooltip
+from .seed_modes import random_pick
 # Image loading with the same steps as Load Image (which only opens files inside ComfyUI's input folder): first the video reader (animated GIFs and
 # most formats), then Pillow (frames of the first frame's size, EXIF rotation, RGB, mask from the alpha channel, 1 where transparent). Pillow also
 # takes over when the video reader fails, as it does on some WebP files that Load Image can't open.
@@ -36,8 +36,8 @@ def load_image_file(path):
         else:
             masks.append(torch.zeros((1, 64, 64), dtype=torch.float32))
     return torch.cat(frames, dim=0).to(device=device, dtype=dtype), torch.cat(masks, dim=0).to(device=device, dtype=dtype)
-# Node schema (V3 / Nodes 2.0): like Load Image, but the image is picked from a folder with the DiceForge seed modes, so a series (img2img,
-# ControlNet, IP-Adapter...) can go through every image before repeating one.
+# Node schema (V3 / Nodes 2.0): like Load Image, but the image is picked at random from a folder by the seed, for a series (img2img,
+# ControlNet, IP-Adapter...).
 class RandomImageLoader(io.ComfyNode):
     @classmethod
     def define_schema(cls):
@@ -45,8 +45,8 @@ class RandomImageLoader(io.ComfyNode):
             node_id="DiceForgeRandomImage",
             display_name="Random Image",
             category="DiceForge/loaders",
-            description="Loads an image picked from a folder, like Load Image, with the DiceForge seed modes (deck, shuffle... go through every image before repeating one).",
-            search_aliases=["random image", "load image", "image from folder", "image batch", "random picture", "random", "seed modes"],
+            description="Loads an image picked from a folder, like Load Image, with the file picked at random from the seed.",
+            search_aliases=["random image", "load image", "image from folder", "image batch", "random picture", "random"],
             has_intermediate_output=True, # The picked image reaches the node's preview also when the node comes from the cache.
             inputs=[
                 io.Combo.Input(
@@ -61,14 +61,7 @@ class RandomImageLoader(io.ComfyNode):
                     min=0,
                     max=0xFFFFFFFFFFFFFFFF,
                     control_after_generate=True,
-                    tooltip="Seed for the random pick. With deck or sequential, set control after generate to increment.",
-                ),
-                io.Combo.Input(
-                    "seed_mode",
-                    options=SEED_MODES,
-                    default="random",
-                    tooltip=seed_mode_tooltip("images"),
-                    advanced=True,
+                    tooltip="Seed for the random pick: the same seed gives the same image.",
                 ),
                 io.String.Input(
                     "path",
@@ -101,15 +94,14 @@ class RandomImageLoader(io.ComfyNode):
         except ValueError:
             return None # The run reports the error.
         return tuple((name, os.path.getmtime(os.path.join(root, name))) for name in files)
-    # Main method: picks an image of the folder by the seed mode, then loads it like Load Image and shows it on the node.
+    # Main method: picks an image of the folder from the seed, then loads it like Load Image and shows it on the node.
     @classmethod
-    def execute(cls, folder=ALL_FOLDERS, seed=0, seed_mode="random", path=""):
+    def execute(cls, folder=ALL_FOLDERS, seed=0, path=""):
         root, files = cls.source(folder, path)
         if not files:
             raise ValueError(f"Random Image: no images in {root if path.strip() else 'input/' + folder}. Supported: png, jpg, webp, bmp, gif, tiff.")
-        name = pick_label(files, make_picker(seed_mode, seed), seed)
-        MEMORY.save()
-        logging.info(f"[DiceForge] Random Image | {name} | Seed: {seed} ({seed_mode})")
+        name = random_pick(files, seed)
+        logging.info(f"[DiceForge] Random Image | {name} | Seed: {seed}")
         try:
             image, mask = load_image_file(os.path.join(root, name))
         except (OSError, ValueError, RuntimeError) as error: # A damaged or truncated file: say which one, so it can be fixed or removed.
@@ -122,5 +114,5 @@ class RandomImageLoader(io.ComfyNode):
             subfolder, file = os.path.split(os.path.relpath(os.path.join(root, name), folder_paths.get_input_directory()))
             view = {"filename": file, "subfolder": subfolder.replace(os.sep, "/"), "type": "input"}
         shown = {"file": name, "folder": root if path.strip() else "input" + ("" if folder == ALL_FOLDERS else f"/{folder}"), "width": int(image.shape[2]),
-                 "height": int(image.shape[1]), "frames": int(image.shape[0]), "seed": seed, "seed_mode": seed_mode, "view": view}
+                 "height": int(image.shape[1]), "frames": int(image.shape[0]), "seed": seed, "view": view}
         return io.NodeOutput(image, mask, name, ui={"dice_forge_image": [shown]})

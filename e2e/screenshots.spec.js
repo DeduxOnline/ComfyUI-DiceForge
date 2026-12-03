@@ -69,7 +69,7 @@ test.describe("README screenshots (Nodes 2.0)", () => {
 
   test("Random Image after a run", async ({ page, request }) => {
     const [image, preview] = await addNodes(page, [
-      { type: "DiceForgeRandomImage", pos: [400, 220], widgets: { folder: "e2e", seed: 0, seed_mode: "deck" } },
+      { type: "DiceForgeRandomImage", pos: [400, 220], widgets: { folder: "e2e", seed: 0 } },
       { type: "PreviewImage", pos: [840, 220] },
     ]);
     await connect(page, image, 0, preview, "images");

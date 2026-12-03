@@ -7,7 +7,7 @@
 [![Vulnerabilities](https://sonarcloud.io/api/project_badges/measure?project=DeduxOnline_ComfyUI-DiceForge&token=5ba0aa0425a57e69209e90956cf4d0d507626169&metric=vulnerabilities)](https://sonarcloud.io/summary/new_code?id=DeduxOnline_ComfyUI-DiceForge)
 [![Duplicated lines](https://sonarcloud.io/api/project_badges/measure?project=DeduxOnline_ComfyUI-DiceForge&token=5ba0aa0425a57e69209e90956cf4d0d507626169&metric=duplicated_lines_density)](https://sonarcloud.io/summary/new_code?id=DeduxOnline_ComfyUI-DiceForge)
 
-**Controlled randomness for ComfyUI.** Every random pick in these nodes (a prompt choice, a wildcard line, an image size, an input image) follows a *seed mode* you choose. Plain random repeats itself: roll 5 skies 5 times and you get about 3 different ones. DiceForge can deal them like cards, shuffle them like a playlist, balance the odds like a game, go through every combination, or change one detail at a time.
+**Controlled randomness for ComfyUI.** Every random pick in a prompt (a choice, a wildcard line) follows a *seed mode* you choose. Plain random repeats itself: roll 5 skies 5 times and you get about 3 different ones. DiceForge can deal them like cards, shuffle them like a playlist, balance the odds like a game, go through every combination, or change one detail at a time.
 
 | Seed mode | What it does |
 |---|---|
@@ -15,11 +15,10 @@
 | `deck` | The seed deals from a shuffled deck: with *increment*, every option comes once per round. |
 | `shuffle` | Like shuffle in a music player: remembers what came up and picks from the rest with each new seed. |
 | `balanced` | Like pseudo-random odds in games: repeats are rare but possible, nothing waits too long. |
-| `sequential` | The seed is the position in the list: seeds 0, 1, 2… in order (sizes, files). |
 | `combinations` | Seeds 0, 1, 2… go through every combination of the whole prompt (prompts). |
 | `mutate` | Keeps the last prompt and changes one choice per run (prompts). |
 
-Every mode gives the same result for the same seed, so an image can be made again from its seed. The remembering modes (`shuffle`, `balanced`, `mutate`) keep their memory in a small file, so they continue after a restart; a new seed (*increment* or *randomize*) moves them on, and a seed that came before gives its result again. Details: [seed modes for prompts](#seed-modes), [seed modes for sizes](#seed-modes-for-sizes), [memory file](#memory-file).
+Every mode gives the same result for the same seed, so an image can be made again from its seed. The remembering modes (`shuffle`, `balanced`, `mutate`) keep their memory in a small file, so they continue after a restart; a new seed (*increment* or *randomize*) moves them on, and a seed that came before gives its result again. Image sizes and Random Image pick at random from their seed. Details: [seed modes](#seed-modes), [memory file](#memory-file).
 
 Around the nodes, DiceForge adds tools to ComfyUI's right-click menus: [model browsers](#model-browsers) with Civitai previews and downloads, [Model info](#model-info), [KSampler presets](#ksampler-presets), [prompt styles](#prompt-styles), and a [Danbooru tag autocomplete](#tag-autocomplete-danbooru-e621) and [Tag Browser](#tag-browser).
 
@@ -27,7 +26,7 @@ Around the nodes, DiceForge adds tools to ComfyUI's right-click menus: [model br
 
 - [Installation](#installation) · [Nodes](#nodes) · [Quick start](#quick-start)
 - [Prompts](#prompts): [CLIP Dual Text Encode](#clip-dual-text-encode-wildcards-lora), [Wildcards to Text](#wildcards-to-text), [wildcards](#wildcard-files), [tag autocomplete](#tag-autocomplete-danbooru-e621), [Tag Browser](#tag-browser), [prompt styles](#prompt-styles), [Danbooru Tag Enhancer](#danbooru-tag-enhancer)
-- [Image sizes](#image-sizes): [SDXL Resolution List](#sdxl-resolution-list), [Resolution Selector](#resolution-selector-random), [seed modes for sizes](#seed-modes-for-sizes)
+- [Image sizes](#image-sizes): [SDXL Resolution List](#sdxl-resolution-list), [Resolution Selector](#resolution-selector-random)
 - [Input images](#input-images): [Random Image](#random-image)
 - [Sampling](#sampling): [KSampler presets](#ksampler-presets), [Variation Seed](#variation-seed)
 - [LoRAs and models](#loras-and-models): [Model info](#model-info), [model browsers](#model-browsers)
@@ -71,7 +70,7 @@ Every version is listed in [CHANGELOG.md](CHANGELOG.md) and released on [GitHub]
 | [**Random Image**](#random-image) | DiceForge/loaders | You want an input image (img2img, ControlNet pose, IP-Adapter reference) picked from a folder, like **Load Image** with the file picked for you. |
 | [**Variation Seed**](#variation-seed) | DiceForge/sampling | You like a picture and want it again with small differences (folds, hair, background, a hand), as A1111's variation seed. |
 
-All nodes use the ComfyUI V3 node schema: in the Nodes 2.0 frontend, the secondary inputs (including `seed_mode`) sit in the node's **Advanced** section. Every node works in both node designs, Nodes 2.0 and classic. What DiceForge shows in a node (previews, the last-run rows, the ⋯ menus, the autocomplete, the prompt highlighting) takes ComfyUI's colors, also light or your own color palette, and the look of the design's own widgets: rounded fields with an outline in classic, the Vue widgets' fields in Nodes 2.0. A node keeps the size you set: DiceForge doesn't fit its height to its content, so drag its corner to give a panel more room.
+All nodes use the ComfyUI V3 node schema: in the Nodes 2.0 frontend, the secondary inputs (including the prompt nodes' `seed_mode`) sit in the node's **Advanced** section. Every node works in both node designs, Nodes 2.0 and classic. What DiceForge shows in a node (previews, the last-run rows, the ⋯ menus, the autocomplete, the prompt highlighting) takes ComfyUI's colors, also light or your own color palette, and the look of the design's own widgets: rounded fields with an outline in classic, the Vue widgets' fields in Nodes 2.0. A node keeps the size you set: DiceForge doesn't fit its height to its content, so drag its corner to give a panel more room.
 
 The anime prompt builder *Prompt Director* lives in its own repository: [DeduxOnline/ComfyUI-PromptDirector](https://github.com/DeduxOnline/ComfyUI-PromptDirector).
 
@@ -81,7 +80,7 @@ The anime prompt builder *Prompt Director* lives in its own repository: [DeduxOn
 - Connect the `CLIP` output of your checkpoint loader to **CLIP Dual Text Encode**, then its `positive` and `negative` outputs to the matching inputs of **KSampler**.
 - To drive the image and the canvas size from one seed, use the same seed value for the resolution node and **KSampler**.
 - For img2img or ControlNet over a folder of images, use **Random Image** the same way.
-- For a series of images without repeats, set `seed_mode` to `deck` and *control after generate* to *increment* on each DiceForge node (reproducible), or use `shuffle` with *increment* or *randomize* (it continues after a restart). Both give an image's result again from its seed.
+- For a series of prompts without repeats, set `seed_mode` to `deck` and *control after generate* to *increment* (reproducible), or use `shuffle` with *increment* or *randomize* (it continues after a restart). Both give a prompt again from its seed.
 - To get a prompt from tags, type them with the [tag autocomplete](#tag-autocomplete-danbooru-e621).
 - For the right sampler settings, right-click KSampler → **Sampler presets** → **Auto**.
 
@@ -399,7 +398,6 @@ The resolution is a nested list: first pick a group in `resolution`, then a size
 | `longer_side` | main (*to longest side*) | `1536` | The longest side, keeping the aspect ratio: 1216x832 becomes 1536x1048 and 832x1216 becomes 1048x1536. Good for random sizes: every size ends up with the same longest side. |
 | `multiple` | Advanced | `8` | Rounds width and height to the nearest multiple of this value (8–256, in steps of 8). Use 64 for SDXL training sizes. |
 | `batch` | Advanced | `1` | Number of latents in the batch (1–32). |
-| `randomizer_mode` | Advanced | `random` | How the random groups change from run to run: `random`, `deck`, `shuffle`, `balanced` or `sequential`. See [Seed modes for sizes](#seed-modes-for-sizes). |
 
 #### Outputs
 
@@ -450,7 +448,6 @@ It works like the core ComfyUI *Resolution Selector* followed by **Empty Latent 
 | `seed` | main | `0` | Seed for the random options. By default it is randomized after each run (*control after generate*), so every run gets a new random ratio. Set it to *fixed* to repeat a result. |
 | `multiple` | Advanced | `8` | Rounds width and height to the nearest multiple of this value (8–256, in steps of 8). Use 64 for SDXL training sizes. |
 | `batch` | Advanced | `1` | Number of latents in the batch (1–32). |
-| `randomizer_mode` | Advanced | `random` | How the random options change from run to run, as in SDXL Resolution List. See [Seed modes for sizes](#seed-modes-for-sizes). |
 
 #### Outputs
 
@@ -471,20 +468,6 @@ It works like the core ComfyUI *Resolution Selector* followed by **Empty Latent 
 
 - Fixed and Random ratios round to the nearest `multiple`, like the core node, so the size can be slightly above or below `megapixels` (about 0.94–1.06 at 1.0 MP).
 
-### Seed modes for sizes
-
-Both resolution nodes have a `randomizer_mode` input (Advanced) for their random options. [Random Image](#random-image) uses `seed_mode` with the same modes as [CLIP Dual Text Encode](#seed-modes). Fixed sizes and ratios ignore the randomizer mode.
-
-| Mode | Listed sizes and ratios | Seed |
-|---|---|---|
-| `random` | Every pick is random, so a size can come up twice in a row. Same as before seed modes existed. | The same seed gives the same size. |
-| `deck` | The seed is a position in a shuffled order: with *control after generate* on *increment*, every size comes once per round (9 runs for Any Listed), then a new order. | The same seed gives the same size. |
-| `shuffle` | Like shuffle in a music player: the node remembers which sizes were used and picks from the rest with each new seed (*increment* or *randomize*). | The same seed gives the same size again. |
-| `balanced` | A size that just came up gets a low chance, and the longer one is missed, the higher its chance: repeats are rare but possible. | The same seed gives the same size again. |
-| `sequential` | The seed is the position in the list: seeds 0, 1, 2… go through the sizes in order, then start over. | The same seed gives the same size. |
-
-`shuffle` and `balanced` keep their memory in the same [memory file](#memory-file) as CLIP Dual Text Encode, so they continue after a restart.
-
 ### About the latent
 
 Like the output of **Empty Latent Image**, the latent works with any model you would use that node with: the core samplers adapt an empty latent to the model's latent format.
@@ -493,13 +476,12 @@ Like the output of **Empty Latent Image**, the latent works with any model you w
 
 ### Random Image
 
-Like **Load Image**, but the image is picked from a folder with the [seed modes](#seed-modes-for-sizes): with `deck` and *increment* an img2img or ControlNet series goes through every image once before any repeats. After each run the node shows the picked image, its file name (click to copy), size (and frames of an animated one), folder, and the seed and mode it came from; click the image to open it full size. The preview is kept with the workflow, so it is still there after a reload, and it also updates when the node comes from ComfyUI's cache. A file of the input folder is shown from there; one from `path` through a temporary copy, which ComfyUI clears on restart (the preview then says to run again).
+Like **Load Image**, but the image is picked at random from a folder by the seed, for an img2img or ControlNet series. After each run the node shows the picked image, its file name (click to copy), size (and frames of an animated one), folder, and the seed it came from; click the image to open it full size. The preview is kept with the workflow, so it is still there after a reload, and it also updates when the node comes from ComfyUI's cache. A file of the input folder is shown from there; one from `path` through a temporary copy, which ComfyUI clears on restart (the preview then says to run again).
 
 | Input | Where | Description |
 |---|---|---|
 | `folder` | main | A folder in `ComfyUI/input`, subfolders included; `(all)` for every image in `input` (the mask editor's `clipspace` folder is left out). After adding folders, refresh the node definitions (**R**). |
-| `seed` | main | Seed for the pick. With `deck` or `sequential`, set *control after generate* to *increment*. |
-| `seed_mode` | Advanced | `random`, `deck`, `shuffle`, `balanced` or `sequential` (files sorted by name). |
+| `seed` | main | Seed for the pick: the same seed gives the same image. |
 | `path` | Advanced | Any folder on this computer instead, for example `D:/refs/poses` (subfolders included). Empty: use `folder`. |
 
 | Output | Description |

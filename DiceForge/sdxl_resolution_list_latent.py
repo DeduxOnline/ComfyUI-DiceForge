@@ -2,7 +2,7 @@ import logging
 import math
 import nodes
 from comfy_api.latest import io
-from .seed_modes import MEMORY, SEED_MODES, SEED_MODE_TOOLTIP, make_picker, pick_label
+from .seed_modes import random_pick
 # Resolution groups for the nested list: fixed SDXL sizes, high-res sizes, random picks from those lists, and random chaos sizes.
 STANDARD = {
     "1024 x 1024": (1024, 1024),
@@ -135,13 +135,6 @@ class SDXLResolutionListLatent(io.ComfyNode):
                     tooltip="Number of images to generate in a batch.",
                     advanced=True,
                 ),
-                io.Combo.Input(
-                    "randomizer_mode",
-                    options=SEED_MODES,
-                    default="random",
-                    tooltip=SEED_MODE_TOOLTIP,
-                    advanced=True,
-                ),
             ],
             # Outputs for the node: the empty latent batch, its width and height in pixels.
             outputs=[
@@ -159,22 +152,20 @@ class SDXLResolutionListLatent(io.ComfyNode):
         return min(((w, h) for w in steps(width) for h in steps(height)), key=lambda size: (round(abs(math.log(size[0] / size[1]) - ratio), 9), abs(size[0] * size[1] - pixels), size))
     # Main method to get the resolution based on the selected option, applying randomization and rounding as needed, then building the empty latent with Empty Latent Image.
     @classmethod
-    def execute(cls, resolution=None, seed=0, rescale=None, multiple=8, batch=1, randomizer_mode="random", preview=None):
+    def execute(cls, resolution=None, seed=0, rescale=None, multiple=8, batch=1, preview=None):
         if not isinstance(resolution, dict) or "size" not in resolution: # The nested list came without a valid group (a damaged workflow).
             raise ValueError("SDXL Resolution List (Latent): the resolution list of this node has no valid group. Pick the group and size again, or add the node again.")
-        picker = make_picker(randomizer_mode, seed) # How random picks follow the seed (random: reproducible, same picks as before seed modes existed).
         group, size = resolution["resolution"], resolution["size"] # Nested list value: the group, and the size picked in it.
         # Switching logic to determine the width and height based on the selected group.
         if group == "Random":
-            width, height = map(int, pick_label([f"{w} x {h}" for w, h in RANDOM_LISTED[size]], picker, seed).split(" x "))#Returning a random resolution from the listed sizes.
+            width, height = map(int, random_pick([f"{w} x {h}" for w, h in RANDOM_LISTED[size]], seed).split(" x "))#Returning a random resolution from the listed sizes.
         else:
             width, height = (HIGH_RES if group == "High-Res" else STANDARD)[size]#Returning the fixed resolution for standard and high-res sizes.
         # Rescale (by percentage, to width/height or to longest side), then round to multiple.
         width, height = cls.round_to_multiple(*rescaled(width, height, rescale), multiple)
-        MEMORY.save()
         # Logging the final resolution, rescale, multiple, seed, and batch size for debugging and verification purposes.
         logging.info(
-            f"[DiceForge] SDXL Resolution List (Latent) | {group}: {size} | Size: {width}x{height} | Rescale: {describe_rescale(rescale)} | Multiple: {multiple} | Seed: {seed} ({randomizer_mode}) | Batch: {batch}"
+            f"[DiceForge] SDXL Resolution List (Latent) | {group}: {size} | Size: {width}x{height} | Rescale: {describe_rescale(rescale)} | Multiple: {multiple} | Seed: {seed} | Batch: {batch}"
         )
         latent = nodes.EmptyLatentImage().generate(width, height, batch)[0]
         # The size of this run, with the settings it came from, for the preview of random sizes in the frontend extension.

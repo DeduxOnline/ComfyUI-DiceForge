@@ -43,8 +43,7 @@ app.registerExtension({
           file.classList.add("copied");
           setTimeout(() => file.classList.remove("copied"), 600);
         });
-        const mode = last.seed_mode ? ` (${last.seed_mode})` : "";
-        panel.replaceChildren(element("div", { class: "head" }, `Last run · seed ${last.seed}${mode}`), element("div", { class: "pic" }, picture), file,
+        panel.replaceChildren(element("div", { class: "head" }, `Last run · seed ${last.seed}`), element("div", { class: "pic" }, picture), file,
           element("div", { class: "size" }, `${last.width} × ${last.height}${last.frames > 1 ? ` · ${last.frames} frames` : ""} · ${last.folder}`));
       }
     }

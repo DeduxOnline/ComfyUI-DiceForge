@@ -243,38 +243,9 @@ class BalancedPicker(RememberingPicker):
         if not replay:
             MEMORY.set("balanced", key, [round(credit, 6) for credit in credits])
         return [(weighted[index][1], self) for index in picked]
-# Seed modes of the resolution nodes (CLIP Dual Text Encode has these without sequential, plus combinations and mutate).
-SEED_MODES = ["random", "deck", "shuffle", "balanced", "sequential"]
-SEED_MODE_TOOLTIP = ("How random sizes change from run to run.\n"
-    "random: every pick is independent, so the same size can come up again soon.\n"
-    "deck: the seed steps through a shuffled order; with control after generate on increment, every size comes once before any repeats. Reproducible.\n"
-    "shuffle: like shuffle in a music player, the node remembers the sizes already used and picks from the rest with each new seed (increment or randomize); remembered in a file, so it continues after a restart. The same seed gives the same size again.\n"
-    "balanced: a size just picked gets a low chance, and sizes not picked for a while get a higher one, so repeats are rare but possible. Remembered in a file. The same seed gives the same size again.\n"
-    "sequential: the seed is the position in the list, so seeds 0, 1, 2... go through the sizes in order. Reproducible.")
-# Seed mode tooltip for a node picking one of a list of things (Random Image's pictures).
-def seed_mode_tooltip(things):
-    return (f"How the pick changes from run to run.\n"
-        f"random: every pick is independent, so the same one can come up again soon.\n"
-        f"deck: the seed steps through a shuffled order of the {things}; with control after generate on increment, every one comes once before any repeats. Reproducible.\n"
-        f"shuffle: like shuffle in a music player, the node remembers the {things} already used and picks from the rest with each new seed (increment or randomize); remembered in a file, so it continues after a restart. The same seed gives the same pick again.\n"
-        f"balanced: one just picked gets a low chance, and those not picked for a while get a higher one, so repeats are rare but possible. Remembered in a file. The same seed gives the same pick again.\n"
-        f"sequential: the seed is the position in the list (sorted by name), so seeds 0, 1, 2... go through the {things} in order. Reproducible.")
-# Picker for a seed mode (the modes every node has; CLIP Dual Text Encode adds its own), or None for sequential.
-def make_picker(seed_mode, seed):
-    if seed_mode == "deck":
-        return DeckPicker(random.Random(seed), seed, {})
-    if seed_mode == "shuffle":
-        return ShufflePicker(seed)
-    if seed_mode == "balanced":
-        return BalancedPicker(seed)
-    if seed_mode == "sequential":
-        return None
-    return RandomPicker(random.Random(seed)) # Seed behavior for reproducible picks.
-# One of the labels, by the seed mode: sequential goes through them in order (the seed is the position), the other modes pick as their picker does.
-def pick_label(labels, picker, seed):
-    if picker is None:
-        return labels[seed % len(labels)]
-    return picker.pick([(1.0, label) for label in labels], 1, True)[0][0]
+# One of the labels at random from the seed, for the nodes without wildcards (image sizes, Random Image): the same seed gives the same one.
+def random_pick(labels, seed):
+    return RandomPicker(random.Random(seed)).pick([(1.0, label) for label in labels], 1, True)[0][0]
 # Modes that remember earlier runs (in the memory file). Like every mode, they give the same result for the same seed, so ComfyUI's cache can stand
 # in for a run with the same seed and inputs.
 REMEMBERING_MODES = ("shuffle", "balanced", "mutate")

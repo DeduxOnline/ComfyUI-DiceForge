@@ -1,4 +1,4 @@
-# Invariants of the other DiceForge nodes on generated inputs: resolution sizes (both nodes, every group, rescale mode, multiple and seed mode),
+# Invariants of the other DiceForge nodes on generated inputs: resolution sizes (both nodes, every group, rescale mode, multiple and seed),
 # and the file names that must never leave their folder (model info, wildcards).
 import json
 import math
@@ -15,8 +15,6 @@ from DiceForge.sdxl_resolution_list_latent import (BY_PERCENTAGE, HIGH_RES, RAND
                                                    TO_WIDTH_HEIGHT, SDXLResolutionListLatent as SDXL)
 scaled = lambda count: max(1, count * settings.default.max_examples // 200) # Explicit budgets follow the profile (thorough: 15 times).
 
-SEED_MODES = ["random", "deck", "shuffle", "balanced", "sequential"]
-REPRODUCIBLE = ["random", "deck", "sequential"]
 seeds = st.integers(0, 2 ** 64 - 1)
 multiples = st.integers(1, 32).map(lambda k: k * 8)
 percents = st.integers(1, 200).map(lambda k: k * 5)
@@ -49,13 +47,13 @@ def sdxl_resolutions(draw):
     return resolution
 
 
-def sdxl(resolution, rescale, multiple=8, seed=0, mode="random", batch=1):
-    output = SDXL.execute(resolution, seed, rescale, multiple, batch, mode)
+def sdxl(resolution, rescale, multiple=8, seed=0, batch=1):
+    output = SDXL.execute(resolution, seed, rescale, multiple, batch)
     return output.result[1], output.result[2], output
 
 
-def selector(aspect, megapixels=1.0, multiple=8, seed=0, mode="random", batch=1):
-    output = Selector.execute(aspect, megapixels, seed, multiple, batch, mode)
+def selector(aspect, megapixels=1.0, multiple=8, seed=0, batch=1):
+    output = Selector.execute(aspect, megapixels, seed, multiple, batch)
     return output.result[1], output.result[2], output
 
 
@@ -64,40 +62,38 @@ def exact_size(rescale):
 
 
 # Every size: positive multiples of multiple, the latent of that size and batch, the same size in the preview message, the seed passed through,
-# and the same size again for the same seed in the reproducible modes.
+# and the same size again for the same seed.
 @settings(max_examples=scaled(300))
-@given(resolution=sdxl_resolutions(), rescale=rescales, multiple=multiples, batch=st.integers(1, 4), seed=seeds, mode=st.sampled_from(SEED_MODES))
-def test_sdxl_sizes_are_multiples_and_reported_consistently(resolution, rescale, multiple, batch, seed, mode, latents):
-    width, height, output = sdxl(resolution, rescale, multiple, seed, mode, batch)
+@given(resolution=sdxl_resolutions(), rescale=rescales, multiple=multiples, batch=st.integers(1, 4), seed=seeds)
+def test_sdxl_sizes_are_multiples_and_reported_consistently(resolution, rescale, multiple, batch, seed, latents):
+    width, height, output = sdxl(resolution, rescale, multiple, seed, batch)
     assert isinstance(width, int) and isinstance(height, int)
     assert width % multiple == 0 and height % multiple == 0 and width >= multiple and height >= multiple
     assert latents[-1] == (width, height, batch)
     last = output.ui["dice_forge_last_size"][0]
     assert (last["width"], last["height"], last["multiple"]) == (width, height, multiple)
     json.dumps(output.ui) # The preview message goes to the browser as JSON.
-    if mode in REPRODUCIBLE:
-        assert sdxl(resolution, rescale, multiple, seed, mode, batch)[:2] == (width, height)
+    assert sdxl(resolution, rescale, multiple, seed, batch)[:2] == (width, height)
 
 
 @settings(max_examples=scaled(300))
 @given(aspect=st.sampled_from([*ASPECT_RATIOS, *SELECTOR_LISTED]), megapixels=st.integers(1, 160).map(lambda k: round(k * 0.1, 1)),
-       multiple=multiples, batch=st.integers(1, 4), seed=seeds, mode=st.sampled_from(SEED_MODES))
-def test_selector_sizes_are_multiples_and_reported_consistently(aspect, megapixels, multiple, batch, seed, mode, latents):
-    width, height, output = selector(aspect, megapixels, multiple, seed, mode, batch)
+       multiple=multiples, batch=st.integers(1, 4), seed=seeds)
+def test_selector_sizes_are_multiples_and_reported_consistently(aspect, megapixels, multiple, batch, seed, latents):
+    width, height, output = selector(aspect, megapixels, multiple, seed, batch)
     assert isinstance(width, int) and isinstance(height, int)
     assert width % multiple == 0 and height % multiple == 0 and width >= multiple and height >= multiple
     assert latents[-1] == (width, height, batch)
     last = output.ui["dice_forge_last_size"][0]
     assert (last["width"], last["height"]) == (width, height)
     json.dumps(output.ui)
-    if mode in REPRODUCIBLE:
-        assert selector(aspect, megapixels, multiple, seed, mode, batch)[:2] == (width, height)
+    assert selector(aspect, megapixels, multiple, seed, batch)[:2] == (width, height)
 
 
 @settings(max_examples=scaled(300))
-@given(resolution=sdxl_resolutions(), rescale=rescales, multiple=multiples, seed=seeds, mode=st.sampled_from(SEED_MODES))
-def test_sdxl_rescale_promises_hold_in_every_group(resolution, rescale, multiple, seed, mode, latents):
-    width, height, _ = sdxl(resolution, rescale, multiple, seed, mode)
+@given(resolution=sdxl_resolutions(), rescale=rescales, multiple=multiples, seed=seeds)
+def test_sdxl_rescale_promises_hold_in_every_group(resolution, rescale, multiple, seed, latents):
+    width, height, _ = sdxl(resolution, rescale, multiple, seed)
     check_rescale_promises(width, height, rescale, multiple)
 
 
@@ -143,19 +139,10 @@ def test_selector_sizes_follow_megapixels_and_ratio(ratio, megapixels, multiple)
     assert down[0] <= max(multiple, width) and down[1] <= max(multiple, height)
 
 
-@given(group=st.sampled_from(list(RANDOM_LISTED)), seed=seeds, mode=st.sampled_from(SEED_MODES))
-def test_random_listed_sizes_come_from_their_list(group, seed, mode, latents):
-    width, height, _ = sdxl({"resolution": "Random", "size": group}, None, 8, seed, mode)
+@given(group=st.sampled_from(list(RANDOM_LISTED)), seed=seeds)
+def test_random_listed_sizes_come_from_their_list(group, seed, latents):
+    width, height, _ = sdxl({"resolution": "Random", "size": group}, None, 8, seed)
     assert (width, height) in RANDOM_LISTED[group]
-
-
-@given(group=st.sampled_from(list(RANDOM_LISTED)), first=st.integers(0, 10 ** 9))
-def test_deck_and_sequential_go_through_the_whole_list(group, first, latents):
-    sizes = RANDOM_LISTED[group]
-    for mode in ("deck", "sequential"):
-        start = first * len(sizes)
-        dealt = [sdxl({"resolution": "Random", "size": group}, None, 8, seed, mode)[:2] for seed in range(start, start + len(sizes))]
-        assert sorted(dealt) == sorted(sizes)
 
 
 # Names from the browser never reach outside their folder.

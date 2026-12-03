@@ -3,8 +3,8 @@ import random
 from collections import Counter
 import pytest
 from DiceForge import seed_modes
-from DiceForge.seed_modes import (BalancedPicker, DeckPicker, RandomPicker, SeedMemory, ShufflePicker, deck_cards, make_picker,
-                                  pick_label, stable_seed)
+from DiceForge.seed_modes import (BalancedPicker, DeckPicker, RandomPicker, SeedMemory, ShufflePicker, deck_cards, random_pick,
+                                  stable_seed)
 
 OPTIONS = [(1.0, name) for name in "abcde"]
 
@@ -74,17 +74,10 @@ def test_balanced_repeats_rarely_and_keeps_the_weights():
     assert repeats < 120 # plain random: about 200 of 1000
 
 
-def test_make_picker_by_mode():
-    assert isinstance(make_picker("random", 1), RandomPicker)
-    assert isinstance(make_picker("deck", 1), DeckPicker)
-    assert isinstance(make_picker("shuffle", 1), ShufflePicker)
-    assert isinstance(make_picker("balanced", 1), BalancedPicker)
-    assert make_picker("sequential", 1) is None
-
-
-def test_pick_label_sequential_is_the_seed_position():
+def test_random_pick_follows_the_seed():
     labels = ["a", "b", "c"]
-    assert [pick_label(labels, None, seed) for seed in range(7)] == ["a", "b", "c", "a", "b", "c", "a"]
+    picks = [random_pick(labels, seed) for seed in range(60)]
+    assert picks == [random_pick(labels, seed) for seed in range(60)] and set(picks) == set(labels)
 
 
 @pytest.mark.parametrize("picker, key", [(ShufflePicker, deck_cards), (BalancedPicker, list)])
@@ -97,7 +90,6 @@ def test_a_seed_gives_its_picks_again_without_moving_the_memory_on(picker, key):
     assert {seed: names(seed) for seed in (5, 0, 3)} == {seed: first[seed] for seed in (5, 0, 3)}
     assert seed_modes.MEMORY.get(picker.mode, seed_modes.MEMORY.key(key(options))) == now # Replays leave the memory where it was.
     assert names(6) != names(7) or picker is BalancedPicker # New seeds go on (shuffle: the next cards of the round).
-    assert make_picker("shuffle", 12).seed == 12 and make_picker("balanced", 12).seed == 12
 
 
 def test_the_same_list_twice_in_one_run_is_replayed_pick_by_pick():
