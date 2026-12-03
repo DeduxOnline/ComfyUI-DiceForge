@@ -101,6 +101,8 @@ nodes and features, a patch for fixes. Each version is a [release on GitHub](htt
   tests wait for what they check instead of a fixed time.
 
 ### Removed
+- Prompt styles and Prompt history. KSampler's presets are one menu entry, **Sampler preset**, that sets the connected model's
+  settings: no list to choose from and no presets of your own.
 - The seed modes outside the prompts: SDXL Resolution List's and Resolution Selector's `randomizer_mode` and Random Image's `seed_mode`.
   They pick at random from the seed, as their `random` mode did (the same seed gives the same size or image). A workflow saved with Random
   Image before this has its values shifted: set its `path` empty again.

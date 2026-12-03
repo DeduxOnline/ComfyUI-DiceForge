@@ -100,12 +100,8 @@ def offline_civitai(monkeypatch, tmp_path):
 
 
 @pytest.fixture(autouse=True)
-def own_sampler_presets(monkeypatch, tmp_path):
-    """Saved sampler presets go to the test's folder, not the ComfyUI user folder."""
-    from DiceForge import sampler_presets
-    monkeypatch.setattr(sampler_presets, "PRESETS_FILE", str(tmp_path / "sampler_presets.json"))
-    from DiceForge import prompt_styles
-    monkeypatch.setattr(prompt_styles, "STYLES_FILE", str(tmp_path / "styles.csv"))
+def own_tag_lists(monkeypatch, tmp_path):
+    """Tag lists go to the test's folder, not the ComfyUI user folder."""
     from DiceForge import tag_autocomplete
     monkeypatch.setattr(tag_autocomplete, "TAGS_FOLDER", str(tmp_path / "tags"))
     monkeypatch.setattr(tag_autocomplete, "TAGS_URL", "http://127.0.0.1:9/tags/{name}.csv")
@@ -169,7 +165,7 @@ def api():
     body instead (text or bytes, for requests that aren't JSON)."""
     from aiohttp import web
     from aiohttp.test_utils import TestClient, TestServer
-    from DiceForge import model_info, model_manager, prompt_styles, sampler_presets, tag_autocomplete, wildcards_api
+    from DiceForge import model_info, model_manager, sampler_presets, tag_autocomplete, wildcards_api
 
     routes = web.RouteTableDef()
     fake_server = types.ModuleType("server")
@@ -177,7 +173,7 @@ def api():
     real_server = sys.modules.get("server")
     sys.modules["server"] = fake_server
     try:
-        for module in (wildcards_api, model_info, model_manager, sampler_presets, prompt_styles, tag_autocomplete):
+        for module in (wildcards_api, model_info, model_manager, sampler_presets, tag_autocomplete):
             module.register_routes()
     finally:
         if real_server is None:

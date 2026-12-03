@@ -149,9 +149,8 @@ ROUTES = [("POST", "/diceforge/wildcards/file"), ("POST", "/diceforge/model-base
           ("DELETE", "/diceforge/wildcards/file?name=nope"), ("POST", "/diceforge/models/rename"), ("DELETE", "/diceforge/models/file?kind=loras&file=../x"),
           ("DELETE", "/diceforge/models/file"), ("POST", "/diceforge/civitai/download"), ("POST", "/diceforge/civitai/key"), ("GET", "/diceforge/civitai/key"),
           ("GET", "/diceforge/civitai/downloads"), ("DELETE", "/diceforge/civitai/downloads?id=x"),
-          ("POST", "/diceforge/model-favorite"), ("POST", "/diceforge/wildcards/favorite"), ("POST", "/diceforge/sampler-presets"),
-          ("GET", "/diceforge/sampler-presets"), ("DELETE", "/diceforge/sampler-presets?name=nope"), ("DELETE", "/diceforge/sampler-presets"),
-          ("POST", "/diceforge/styles"), ("GET", "/diceforge/styles"), ("DELETE", "/diceforge/styles?name=nope"),
+          ("POST", "/diceforge/model-favorite"), ("POST", "/diceforge/wildcards/favorite"),
+          ("GET", "/diceforge/sampler-presets"),
           ("GET", "/diceforge/tags?q=hair"), ("GET", "/diceforge/tags?limit=x"), ("GET", "/diceforge/tags/lists"), ("POST", "/diceforge/tags/download"),
           ("GET", "/diceforge/tags/browse?q=x&offset=-5&limit=99999"), ("POST", "/diceforge/tags/favorite"),
           ("GET", "/diceforge/civitai/search?kind=embeddings&query=%00&sort=Nope"), ("GET", "/diceforge/wildcards"),
@@ -181,7 +180,7 @@ def test_every_route_of_the_sources_is_tried():
     folder = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "DiceForge")
     found = {(method.upper(), path) for name in os.listdir(folder) if name.endswith(".py")
              for method, path in re.findall(r'@routes\.(get|post|delete)\("([^"]+)"\)', open(os.path.join(folder, name), encoding="utf-8").read())}
-    assert len(found) > 20
+    assert len(found) > 15
     assert found - {(method, path.split("?")[0]) for method, path in ROUTES} == set()
 
 

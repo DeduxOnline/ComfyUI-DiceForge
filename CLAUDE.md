@@ -72,7 +72,7 @@ DiceForge nodes should feel like ComfyUI's own (https://docs.comfy.org/basic-con
 
 - **A node is a function:** typed inputs and widgets, its work, typed outputs. Its body holds inputs and parameters. Before adding a panel
   in a node (a DOM widget), see whether a menu entry, a window, an output or a tooltip does the job: the last run's prompts under CLIP
-  Dual Text Encode were removed for that (2026-10-23; they are in Prompt history). The panel there now (Random Image)
+  Dual Text Encode were removed for that (2026-10-23). The panel there now (Random Image)
   is the node's own work; change it only when the author asks. Danbooru Tag Enhancer (deprecated for now) keeps one row about the last
   run, and the rest opens in a window from the node's menu.
 - **Core types on the links** (`MODEL`, `CLIP`, `VAE`, `CONDITIONING`, `LATENT`, `IMAGE`, `MASK`, `INT`, `FLOAT`, `STRING`, `BOOLEAN`, and `COMBO` for a list
@@ -174,7 +174,7 @@ Development → Agents). The author's computer has no Node.js: run `e2e/qa` ther
 ## The `simple-version` branch
 
 A cut-down pack (2026-12-03, tag `Simple` marks the commit before the cut): the prompt nodes, the two resolution nodes, Random Image and
-Variation Seed; Danbooru Tag Enhancer is deprecated. Don't bring the removed nodes back without being asked. Pushes here don't start CI:
+Variation Seed; Danbooru Tag Enhancer is deprecated. Prompt styles, Prompt history and your own sampler presets are gone too. Don't bring the removed nodes back without being asked. Pushes here don't start CI:
 `gh workflow run tests.yml --ref simple-version`.
 
 ## Where the work stands (October 2026)

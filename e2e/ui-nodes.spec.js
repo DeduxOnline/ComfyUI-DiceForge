@@ -1,8 +1,8 @@
-// End-to-end in the browser, the nodes: adding every DiceForge node, the resolution previews, KSampler presets,
+// End-to-end in the browser, the nodes: adding every DiceForge node, the resolution previews, KSampler's preset,
 // Random Image and node heights, in both node designs (Nodes 2.0 and classic), against the real server. Each test builds its own graph.
 const fs = require("fs");
-const { test, expect, basePath, openComfy, drawn, addNodes, connect, widgetValue, setWidget, menuItems, clickMenu, queueFromPage, nodeElement, answerQuestions } = require("./helpers");
-const { ALL_NODES, lookUp, submenu, clickSubmenu } = require("./ui-shared");
+const { test, expect, basePath, openComfy, drawn, addNodes, connect, widgetValue, setWidget, menuItems, clickMenu, queueFromPage, nodeElement } = require("./helpers");
+const { ALL_NODES, lookUp } = require("./ui-shared");
 const { measure, reloadTall } = require("./qa/lib");
 
 for (const vue of [true, false]) {
@@ -56,56 +56,24 @@ for (const vue of [true, false]) {
       if (vue) await expect(nodeElement(page, id)).toContainText("1368 × 768");
     });
 
-    test("KSampler presets: the right-click submenu, Auto from the checkpoint's base model, saving and deleting your own", async ({ page, request }) => {
+    test("KSampler's menu sets the preset of the connected checkpoint: Auto, from its base model", async ({ page, request }) => {
       await lookUp(request, "checkpoints", "illustrious_base.safetensors");
       const [checkpoint, sampler] = await addNodes(page, [
         { type: "CheckpointLoaderSimple", widgets: { ckpt_name: "illustrious_base.safetensors" } },
         { type: "KSampler", pos: [460, 200] },
       ]);
-      expect(await menuItems(page, sampler, "DiceForge.SamplerPresets")).toEqual(["Sampler presets"]);
+      const items = () => menuItems(page, sampler, "DiceForge.SamplerPresets");
+      expect(await items()).toEqual(["Sampler preset: Auto"]);
       expect(await menuItems(page, checkpoint, "DiceForge.SamplerPresets")).toEqual([]);
       const values = () => Promise.all(["steps", "cfg", "sampler_name", "scheduler"].map((name) => widgetValue(page, sampler, name)));
-      // The real right-click menu: the submenu lists the built-in presets.
-      if (vue) {
-        await nodeElement(page, sampler).locator(".lg-node-header, [data-testid='node-title']").first().click({ button: "right" });
-      } else {
-        const point = await page.evaluate((id) => {
-          const canvas = window.app.canvas, node = window.app.graph.getNodeById(id), box = canvas.canvas.getBoundingClientRect();
-          const [x, y] = canvas.ds.convertCanvasToOffset([node.pos[0] + 60, node.pos[1] + 40]);
-          return { x: box.left + x, y: box.top + y };
-        }, sampler);
-        await page.mouse.click(point.x, point.y, { button: "right" });
-      }
-      await page.getByText("Sampler presets").first()[vue ? "hover" : "click"](); // Nodes 2.0 opens submenus on hover, the classic menu on click.
-      await page.getByText(/Illustrious · 28 steps/).first().click();
-      await expect.poll(values).toEqual([28, 6, "euler_ancestral", "normal"]);
-      // Auto: the connected checkpoint is Illustrious on Civitai; with nothing connected it says so and changes nothing.
       await setWidget(page, sampler, "steps", 7);
-      await page.evaluate(() => window.app.extensionManager.toast.removeAll?.());
-      await clickSubmenu(page, sampler, "Auto");
-      await expect(page.getByText(/connected to the model input/).first()).toBeVisible();
+      await clickMenu(page, sampler, "DiceForge.SamplerPresets", "Sampler preset");
+      await expect(page.getByText(/connected to the model input/).first()).toBeVisible(); // Nothing connected: it says so and changes nothing.
       expect((await values())[0]).toBe(7);
       await connect(page, checkpoint, 0, sampler, 0);
-      await expect.poll(() => submenu(page, sampler)).toContain("Auto: Illustrious"); // What Auto picks, named in the menu.
-      await clickSubmenu(page, sampler, "NoobAI (v-pred)");
-      await expect.poll(values).toEqual([30, 4.5, "euler", "normal"]);
-      await clickSubmenu(page, sampler, "Auto");
+      await expect.poll(items).toEqual(["Sampler preset: Illustrious"]); // What Auto picks, named in the menu.
+      await clickMenu(page, sampler, "DiceForge.SamplerPresets", "Sampler preset");
       await expect.poll(values).toEqual([28, 6, "euler_ancestral", "normal"]);
-      // Your own: saved from the node's values, then in the menu, then deleted.
-      await setWidget(page, sampler, "steps", 21);
-      await setWidget(page, sampler, "scheduler", "karras");
-      await answerQuestions(page, ({ prompt }) => (prompt ? "E2E mine" : true));
-      await clickSubmenu(page, sampler, "Save current");
-      await expect.poll(async () => (await (await request.get("/diceforge/sampler-presets")).json()).user.map((item) => item.name)).toContain("E2E mine");
-      await expect.poll(() => submenu(page, sampler)).toContain("E2E mine · 21 steps · CFG 6");
-      expect(await submenu(page, sampler)).toContain("Yours"); // Under their own heading.
-      await setWidget(page, sampler, "steps", 5);
-      await clickSubmenu(page, sampler, "E2E mine");
-      await expect.poll(values).toEqual([21, 6, "euler_ancestral", "karras"]);
-      await clickSubmenu(page, sampler, "Delete one of yours");
-      await page.locator(".df-menu button", { hasText: "Delete E2E mine" }).click();
-      await expect.poll(() => submenu(page, sampler)).not.toContain("E2E mine · 21 steps · CFG 6");
-      expect((await (await request.get("/diceforge/sampler-presets")).json()).user).toEqual([]);
     });
 
     test("Random Image shows the picked image, its file and seed, also from the cache and after a reload", async ({ page, request }) => {

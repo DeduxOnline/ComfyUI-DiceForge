@@ -109,27 +109,7 @@ test.describe("README screenshots (Nodes 2.0)", () => {
     expect((await request.delete("/diceforge/models/file?kind=loras&file=styles/neon/neon_glow.safetensors")).ok()).toBe(true);
   });
 
-  test("KSampler presets in the right-click menu", async ({ page, request }) => {
-    await lookUp(request, "checkpoints", "illustrious_base.safetensors");
-    const [checkpoint, sampler] = await addNodes(page, [
-      { type: "CheckpointLoaderSimple", pos: [400, 260], widgets: { ckpt_name: "illustrious_base.safetensors" } },
-      { type: "KSampler", pos: [760, 260] },
-    ]);
-    await connect(page, checkpoint, 0, sampler, 0);
-    await nodeElement(page, sampler).locator(".lg-node-header").first().click({ button: "right" });
-    await page.getByText("Sampler presets").first().hover();
-    const last = page.getByText(/NoobAI \(v-pred\) ·/).first();
-    await expect(last).toBeVisible();
-    await page.waitForTimeout(600);
-    const boxes = [await nodeElement(page, checkpoint).boundingBox(), await nodeElement(page, sampler).boundingBox(),
-      await page.getByText("Sampler presets").first().boundingBox(), await last.boundingBox(), await page.getByText("Save current as preset").first().boundingBox()];
-    const left = Math.min(...boxes.map((box) => box.x)) - 24, top = Math.min(...boxes.map((box) => box.y)) - 24;
-    const right = Math.max(...boxes.map((box) => box.x + box.width)) + 40, bottom = Math.max(...boxes.map((box) => box.y + box.height)) + 40;
-    await page.screenshot({ path: path.join(OUT, "sampler_presets.png"), clip: { x: left, y: top, width: right - left, height: bottom - top } });
-    expect(right - left).toBeGreaterThan(400);
-  });
-
-  test("Wildcards to Text, the Syntax guide and the prompt history", async ({ page, request }) => {
+  test("Wildcards to Text and the Syntax guide", async ({ page, request }) => {
     const [words, text] = await addNodes(page, [{ type: "DiceForgeWildcardsToText", pos: [400, 220], widgets: {
       text: "photo of a {smiling|serious} person, __color__ hair, {2$$hat|scarf|bow} // a note", seed: 7 } }, { type: "PreviewAny", pos: [1000, 220] }]);
     await connect(page, words, 0, text, 0);
@@ -138,24 +118,7 @@ test.describe("README screenshots (Nodes 2.0)", () => {
     await expect(nodeElement(page, text).locator("textarea")).toHaveValue(/photo of a/);
     await shot(page, [words, text], "wildcards_to_text.png");
 
-    const [encode, prompt, image, show] = await addNodes(page, [
-      { type: "DiceForgeCLIPDualTextEncode", pos: [400, 700], widgets: { positive: "1girl, {red|blue|green} dress, __hair/style__", seed: 5, control_after_generate: "increment" } },
-      { type: "PreviewAny", pos: [1000, 700] },
-      { type: "EmptyImage", pos: [1300, 700], widgets: { width: 64, height: 64 } },
-      { type: "PreviewImage", pos: [1600, 700] },
-    ]);
-    await connect(page, encode, 3, prompt, 0); // Connected: ComfyUI runs only nodes whose outputs go somewhere.
-    await connect(page, image, 0, show, 0); // An image made in the same runs: kept with each run's prompts.
-    for (let run = 0; run < 3; run++) {
-      await setWidget(page, image, "color", [0x7a5cc0, 0xc06a5c, 0x5cc08a][run]);
-      await queueFromPage(page, request);
-    }
-    await clickMenu(page, encode, "DiceForge.Wildcards", "Prompt history");
-    await expect(page.locator(".dfph .entry")).toHaveCount(3);
-    await page.waitForTimeout(800);
-    await page.locator(".dfph").screenshot({ path: path.join(OUT, "prompt_history.png") });
-    await page.keyboard.press("Escape");
-
+    const [encode] = await addNodes(page, [{ type: "DiceForgeCLIPDualTextEncode", pos: [400, 700], widgets: { positive: "1girl, {red|blue|green} dress, __hair/style__" } }]);
     await clickMenu(page, encode, "DiceForge.Wildcards", "Syntax guide");
     await expect(page.locator(".dfsg h3").first()).toHaveText("Wildcards");
     await page.waitForTimeout(500);

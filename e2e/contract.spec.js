@@ -46,7 +46,7 @@ test.describe("ComfyUI as DiceForge uses it", () => {
       }
       return seen;
     });
-    expect(sent, changed("how a run is sent (api.queuePrompt(number, { output, workflow }), the workflow saved in its images)", "prompt_preview.js"))
+    expect(sent, changed("how a run is sent (api.queuePrompt(number, { output, workflow }), the workflow saved in its images)", "run_data.js"))
       .toEqual({ keys: expect.arrayContaining(["output", "workflow"]), nodes: true });
   });
 
@@ -79,21 +79,6 @@ test.describe("ComfyUI as DiceForge uses it", () => {
     const calls = await page.evaluate(() => window.contractCalls);
     expect(calls.nodeCreated, changed("nodeCreated", "every DiceForge extension")).toBeGreaterThan(1);
     expect(calls.onConfigure, changed("a node's onConfigure on loading", "the previews")).toBeGreaterThan(0);
-  });
-
-  test("a run sends the events DiceForge listens to: execution_start, execution_cached, executed", async ({ page, request }) => {
-    await openComfy(page, { vue: false });
-    const [value, preview] = await addNodes(page, [{ type: "DiceForgeResolutionSelector" }, { type: "PreviewAny", pos: [400, 40] }]);
-    await connect(page, value, 1, preview, 0);
-    await page.evaluate(async () => {
-      const { api } = await import("/scripts/api.js");
-      window.contractEvents = [];
-      for (const name of ["execution_start", "execution_cached", "executed"]) api.addEventListener(name, () => window.contractEvents.push(name));
-    });
-    await queueFromPage(page, request);
-    await page.waitForFunction(() => new Set(window.contractEvents).size === 3); // The three names, once each.
-    expect(await page.evaluate(() => [...new Set(window.contractEvents)].sort((a, b) => a.localeCompare(b))),
-      changed("the names of the run events", "prompt_preview.js")).toEqual(["executed", "execution_cached", "execution_start"]);
   });
 });
 
@@ -160,7 +145,7 @@ for (const vue of [true, false]) {
           return { x: rect.left + (node.pos[0] + 40 + offset[0]) * scale, y: rect.top + (node.pos[1] + 60 + offset[1]) * scale };
         }, clip);
       await page.mouse.click(point.x, point.y, { button: "right" });
-      await expect(page.getByText("Prompt history").first(), changed("the node's right-click menu (getNodeMenuItems)", "prompt_preview.js, wildcards.js, sampler_presets.js"))
+      await expect(page.getByText("Syntax guide").first(), changed("the node's right-click menu (getNodeMenuItems)", "wildcards.js, sampler_presets.js"))
         .toBeVisible();
       await page.keyboard.press("Escape");
     });

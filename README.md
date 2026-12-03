@@ -20,15 +20,15 @@
 
 Every mode gives the same result for the same seed, so an image can be made again from its seed. The remembering modes (`shuffle`, `balanced`, `mutate`) keep their memory in a small file, so they continue after a restart; a new seed (*increment* or *randomize*) moves them on, and a seed that came before gives its result again. Image sizes and Random Image pick at random from their seed. Details: [seed modes](#seed-modes), [memory file](#memory-file).
 
-Around the nodes, DiceForge adds tools to ComfyUI's right-click menus: [model browsers](#model-browsers) with Civitai previews and downloads, [Model info](#model-info), [KSampler presets](#ksampler-presets), [prompt styles](#prompt-styles), and a [Danbooru tag autocomplete](#tag-autocomplete-danbooru-e621) and [Tag Browser](#tag-browser).
+Around the nodes, DiceForge adds tools to ComfyUI's right-click menus: [model browsers](#model-browsers) with Civitai previews and downloads, [Model info](#model-info), the [KSampler preset](#ksampler-preset), and a [Danbooru tag autocomplete](#tag-autocomplete-danbooru-e621) and [Tag Browser](#tag-browser).
 
 ## Contents
 
 - [Installation](#installation) · [Nodes](#nodes) · [Quick start](#quick-start)
-- [Prompts](#prompts): [CLIP Dual Text Encode](#clip-dual-text-encode-wildcards-lora), [Wildcards to Text](#wildcards-to-text), [wildcards](#wildcard-files), [tag autocomplete](#tag-autocomplete-danbooru-e621), [Tag Browser](#tag-browser), [prompt styles](#prompt-styles), [Danbooru Tag Enhancer](#danbooru-tag-enhancer)
+- [Prompts](#prompts): [CLIP Dual Text Encode](#clip-dual-text-encode-wildcards-lora), [Wildcards to Text](#wildcards-to-text), [wildcards](#wildcard-files), [tag autocomplete](#tag-autocomplete-danbooru-e621), [Tag Browser](#tag-browser), [Danbooru Tag Enhancer](#danbooru-tag-enhancer)
 - [Image sizes](#image-sizes): [SDXL Resolution List](#sdxl-resolution-list), [Resolution Selector](#resolution-selector-random)
 - [Input images](#input-images): [Random Image](#random-image)
-- [Sampling](#sampling): [KSampler presets](#ksampler-presets), [Variation Seed](#variation-seed)
+- [Sampling](#sampling): [KSampler preset](#ksampler-preset), [Variation Seed](#variation-seed)
 - [LoRAs and models](#loras-and-models): [Model info](#model-info), [model browsers](#model-browsers)
 - [Development](#development) ([tests](#tests), [releasing](#releasing))
 
@@ -49,7 +49,7 @@ cd ComfyUI/custom_nodes
 git clone https://github.com/DeduxOnline/ComfyUI-DiceForge.git
 ```
 
-The nodes and the frontend are in the `DiceForge` subfolder; the repository's own `__init__.py` loads them, so the whole repository goes into `custom_nodes`. Only one copy may be in `custom_nodes`: two would register the same nodes twice. Your wildcards, presets, styles, favorites, tag lists and seed memory are in `ComfyUI/user/DiceForge` and `ComfyUI/models/wildcards`, so they stay.
+The nodes and the frontend are in the `DiceForge` subfolder; the repository's own `__init__.py` loads them, so the whole repository goes into `custom_nodes`. Only one copy may be in `custom_nodes`: two would register the same nodes twice. Your wildcards, favorites, tag lists and seed memory are in `ComfyUI/user/DiceForge` and `ComfyUI/models/wildcards`, so they stay.
 
 Every version is listed in [CHANGELOG.md](CHANGELOG.md) and released on [GitHub](https://github.com/DeduxOnline/ComfyUI-DiceForge/releases) and the [ComfyUI Registry](https://registry.comfy.org); ComfyUI Manager shows when an update is out.
 
@@ -82,7 +82,7 @@ The anime prompt builder *Prompt Director* lives in its own repository: [DeduxOn
 - For img2img or ControlNet over a folder of images, use **Random Image** the same way.
 - For a series of prompts without repeats, set `seed_mode` to `deck` and *control after generate* to *increment* (reproducible), or use `shuffle` with *increment* or *randomize* (it continues after a restart). Both give a prompt again from its seed.
 - To get a prompt from tags, type them with the [tag autocomplete](#tag-autocomplete-danbooru-e621).
-- For the right sampler settings, right-click KSampler → **Sampler presets** → **Auto**.
+- For the right sampler settings, right-click KSampler → **Sampler preset**.
 
 ## Prompts
 
@@ -96,8 +96,8 @@ Works like two core *CLIP Text Encode (Prompt)* nodes sharing one CLIP model: ea
 
 Its right-click menu has the prompt tools, in three groups by what you are doing:
 
-- **Write:** **Syntax guide** (every piece of the syntax below with an example; **+ Insert** puts the example where the cursor was, a click copies it), **Selection → new wildcard…** (the part of a prompt you selected becomes a new wildcard file's first line, and `__name__` takes its place; a name already taken gets it as one more line) and **Prompt styles**.
-- **Browse:** **Wildcards** (the Wildcard Browser), **Tags** (the Tag Browser), **LoRAs** (the LoRA Browser, to insert trigger words) and **Prompt history**.
+- **Write:** **Syntax guide** (every piece of the syntax below with an example; **+ Insert** puts the example where the cursor was, a click copies it) and **Selection → new wildcard…** (the part of a prompt you selected becomes a new wildcard file's first line, and `__name__` takes its place; a name already taken gets it as one more line).
+- **Browse:** **Wildcards** (the Wildcard Browser), **Tags** (the Tag Browser), **LoRAs** (the LoRA Browser, to insert trigger words).
 - **Set up:** **Tag lists** (download the tag lists of the autocomplete).
 
 The menus have short names, and the windows the full ones. The windows open where you closed them: the Wildcard Browser with its search, ★ Favorites, the file you had open (with its unsaved changes, as long as the file didn't change meanwhile) and where it was scrolled; the Tag Browser with its search, type, order and where it was scrolled; the syntax guide with its search; the model browsers (below) with their search, tag filter, order and where they were scrolled. Kept in this browser, also after a reload. Each of these windows can be resized by dragging its bottom-right corner, and keeps its size; a double-click on its title gives back the default size. In each of them, **?** (or **⌨**) shows its keys.
@@ -209,24 +209,12 @@ As in A1111: `<lora:name:weight>` in either prompt puts that LoRA on the model a
 
 - Connect the loader's `model` to the node's `model` input and the node's `model` output to KSampler, and the loader's CLIP to `clip`, as usual.
 - The tags are read after choices and wildcards are filled in, so they can be random too: `{<lora:ink:0.8>|<lora:glow:0.7>|}`, or a wildcard file of LoRA tags.
-- The tags are taken out of the text (and the commas around them tidied); the prompt history lists the LoRAs of each run next to its seed.
+- The tags are taken out of the text (and the commas around them tidied).
 - A name with no LoRA file stops the run and says which. Typing `<lora:` in a prompt field suggests the LoRA files.
 
 #### Syntax highlighting
 
 The prompt fields color the syntax as you type: `__wildcards__` (red with a wavy line when no wildcard file has that name; hover the field to see which), the braces and `|` of `{a|b}` choices (one color per nesting level, white on red when a brace is never closed or closes nothing), counts `2$$`, weights `3::`, locks `!`, `${variables}`, `//` and `/* */` comments, `\{` escapes, `(word:1.2)` weights, `embedding:` names and `<lora:...>` tags. Only the colors change: typing, the caret, selecting and the `__` autocomplete work as before. The Wildcard Browser's editor colors its files the same way. Turn it off in ComfyUI's settings: *DiceForge → Prompts → Highlight the prompt syntax in CLIP Dual Text Encode and the Wildcard Browser*.
-
-#### Prompt history
-
-**Prompt history** in the node's right-click menu opens a window with the last 20 runs' prompts as they were encoded (choices, wildcards and variables filled in), newest first, with the time, seed and mode (and *combination N of M* in `combinations`), and **the images each run made**: the first image of every Save Image, Preview Image… of the workflow in that run (up to 4; click one to open it full size). A preview image is kept by ComfyUI only until it restarts; saved ones stay. A run with the same prompts and seed as the newest one is not added again (its new images join that entry). For each entry:
-
-<img src="DiceForge/web/docs/images/prompt_history.png" width="1100" alt="The Prompt history window: the last runs with their images, seeds and prompts">
-
-- **↺ Seed** puts back that run's prompts, seed and seed mode, and sets *control after generate* to *fixed*: the next run gives exactly those prompts again. In every mode a seed gives the same prompts (as long as the wildcard files are the same and, in `shuffle`, `balanced` and `mutate`, the memory file remembers the seed).
-- **Use text** puts the prompts as encoded in the fields: every choice and wildcard fixed as in that run.
-- **📌** pins it: pinned entries stay past the 20. **✕** removes it.
-
-The history (with the images' file names) is kept in the node, with the workflow. It stays out of the images a run makes: ComfyUI puts the workflow in every image it saves, and the earlier prompts would go to whoever gets a picture (so do Danbooru Tag Enhancer's last prompt and post, and Random Image's picked file). A workflow you save or export still has it; a run opened again from the queue or from one of its images has no history. Images saved by an older DiceForge still have it in their metadata.
 
 #### Autocomplete and the Wildcard Browser
 
@@ -322,23 +310,6 @@ Right-click CLIP Dual Text Encode and choose **Tags** to look through the downlo
 - **🔗** on a Danbooru tag's row: the tags Danbooru finds most often with it, as chips: a click puts one in the basket, **+** in the prompt.
 - **The keyboard**: **/** jumps to the search, **↑ ↓** pick a tag, **Enter** puts it where the cursor was, **Shift+Enter** in the negative prompt, **Ctrl+Enter** in the basket.
 - 100 tags at a time; **Show more** loads the next ones.
-
-### Prompt styles
-
-Right-click CLIP Dual Text Encode and choose **Prompt styles**: named pieces of positive and negative prompt, put in with one click, as A1111's styles. A style already in the prompts is marked ✓, and a second click takes it out again.
-
-| Built-in style | Positive (before your prompt) | For |
-|---|---|---|
-| **Illustrious quality** | `masterpiece, best quality, amazing quality, very aesthetic, absurdres` | Illustrious XL and its merges |
-| **NoobAI quality** | `masterpiece, best quality, newest, absurdres, highres` | NoobAI-XL |
-| **NoobAI v-pred quality** | the same, plus `very awa` | NoobAI-XL v-pred |
-| **Anima quality** | `masterpiece, best quality, score_8, newest` | Anima |
-
-Each also puts the usual negative for its family after your negative prompt (`lowres, worst quality, bad quality, bad anatomy…`).
-
-- **Auto** puts in the style of the model connected to the node's `model` input, by its Civitai base model (from [Model info](#model-info)) or its file name, as [KSampler presets](#ksampler-presets) do. The menu names the style it picks (*Auto: Illustrious quality*).
-- **Save the prompts as a style…** saves the node's two prompts under a name (a name of yours again replaces that style, after asking). Your styles come under **Yours**; **Delete one of yours…** shows them in a small menu, and removes the one you pick (after asking). Write `{prompt}` where your prompt goes (`{prompt}, film grain, 35mm`); without it the style goes after the prompt.
-- Your styles are kept in `ComfyUI/user/DiceForge/styles.csv`, in A1111's format (`name,prompt,negative_prompt`): an A1111 or Forge `styles.csv` can simply be copied there.
 
 ### Danbooru Tag Enhancer
 
@@ -476,7 +447,7 @@ Like the output of **Empty Latent Image**, the latent works with any model you w
 
 ### Random Image
 
-Like **Load Image**, but the image is picked at random from a folder by the seed, for an img2img or ControlNet series. After each run the node shows the picked image, its file name (click to copy), size (and frames of an animated one), folder, and the seed it came from; click the image to open it full size. The preview is kept with the workflow, so it is still there after a reload, and it also updates when the node comes from ComfyUI's cache. A file of the input folder is shown from there; one from `path` through a temporary copy, which ComfyUI clears on restart (the preview then says to run again).
+Like **Load Image**, but the image is picked at random from a folder by the seed, for an img2img or ControlNet series. After each run the node shows the picked image, its file name (click to copy), size (and frames of an animated one), folder, and the seed it came from; click the image to open it full size. The preview is kept with the workflow (but not in the images a run makes, which would hand the file name to whoever gets one), so it is still there after a reload, and it also updates when the node comes from ComfyUI's cache. A file of the input folder is shown from there; one from `path` through a temporary copy, which ComfyUI clears on restart (the preview then says to run again).
 
 | Input | Where | Description |
 |---|---|---|
@@ -496,13 +467,11 @@ Like **Load Image**, but the image is picked at random from a folder by the seed
 
 ## Sampling
 
-### KSampler presets
+### KSampler preset
 
-<img src="DiceForge/web/docs/images/sampler_presets.png" width="955" alt="The Sampler presets submenu in the right-click menu of KSampler">
+Right-click **KSampler**, **KSampler (Advanced)** or any other node with `steps`, `cfg`, `sampler_name` and `scheduler`, and choose **Sampler preset**. It sets those four widgets at once to the settings recommended for the model connected to the sampler's `model` input; the seed, denoise and the rest stay as they are. A message says what was set.
 
-Right-click **KSampler**, **KSampler (Advanced)** or any other node with `steps`, `cfg`, `sampler_name` and `scheduler`, and choose **Sampler presets**. A preset sets those four widgets at once; the seed, denoise and the rest stay as they are. A message says what was set.
-
-| Preset | Steps | CFG | Sampler | Scheduler | For |
+| Model | Steps | CFG | Sampler | Scheduler | For |
 |---|---|---|---|---|---|
 | **Anima** | 30 | 4.5 | er_sde | simple | Anima base and aesthetic: 30-50 steps, CFG 4-6. `euler_ancestral` gives softer images. |
 | **Anima Turbo** | 10 | 1 | euler | simple | The distilled Anima: CFG 1, 8-12 steps. |
@@ -510,8 +479,7 @@ Right-click **KSampler**, **KSampler (Advanced)** or any other node with `steps`
 | **NoobAI (eps)** | 28 | 5 | euler_ancestral | normal | NoobAI-XL epsilon versions. |
 | **NoobAI (v-pred)** | 30 | 4.5 | euler | normal | NoobAI-XL v-prediction: Euler only (other samplers and Karras don't work well with it). A checkpoint not marked as v-pred needs **ModelSamplingDiscrete** (`v_prediction`) in front of KSampler. |
 
-- **Auto** picks the preset for the model connected to the sampler's `model` input, and the menu names it (*Auto: Illustrious*). It follows the connection back through LoRA loaders and other nodes in between to Load Checkpoint or Load Diffusion Model. It uses the model's Civitai base model from [Model info](#model-info), and falls back to the file name: *anima*, *turbo*, *noob*, *vpred* / *v-pred*, *illustrious*, *ilxl*. For any other model it says that it doesn't know one, and changes nothing.
-- **Save current as preset…** saves the node's four values under a name of your choice (one of your names again replaces that preset, after asking). Your presets come after the built-in ones, under **Yours**; **Delete one of yours…** removes one. They are kept in `ComfyUI/user/DiceForge/sampler_presets.json`, so every workflow has them. The built-in names can't be reused.
+- The menu names what it would set (*Sampler preset: Illustrious*). It follows the connection back through LoRA loaders and other nodes in between to Load Checkpoint or Load Diffusion Model. It uses the model's Civitai base model from [Model info](#model-info), and falls back to the file name: *anima*, *turbo*, *noob*, *vpred* / *v-pred*, *illustrious*, *ilxl*. For any other model it says that it doesn't know one, and changes nothing.
 - A sampler or scheduler that your ComfyUI doesn't have is left unchanged, and the message names it.
 
 ### Variation Seed
@@ -630,7 +598,7 @@ Two test suites, next to `DiceForge` (not copied into ComfyUI). Both need a Comf
 
 #### Unit tests
 
-The `tests` folder has unit tests for every node and server route: seed modes, prompt syntax and wildcards (txt, yaml, globs, weights, variables, `<lora:>` tags), the resolution nodes (including the preview's rounding against the node's), Random Image, Model info, the model browsers and model files (Civitai search and downloads, rename, move, delete), KSampler presets, prompt styles, the tag lists and Tag Browser, Danbooru Tag Enhancer (with a stand-in for Danbooru), Variation Seed and the release script.
+The `tests` folder has unit tests for every node and server route: seed modes, prompt syntax and wildcards (txt, yaml, globs, weights, variables, `<lora:>` tags), the resolution nodes (including the preview's rounding against the node's), Random Image, Model info, the model browsers and model files (Civitai search and downloads, rename, move, delete), the KSampler preset, the tag lists and Tag Browser, Danbooru Tag Enhancer (with a stand-in for Danbooru), Variation Seed and the release script.
 
 The `test_properties_*.py` files check rules that must hold for *any* input, with [Hypothesis](https://hypothesis.readthedocs.io) generating hundreds of inputs per rule: every pick comes from its options and is reproducible from the seed; deck deals every option once per round (also within one prompt, across the end of a round); `combinations` lists every possible prompt exactly once; locks, variables, escapes, comments and the comma and space clean-up keep their promises in every seed mode; any text (fuzzed prompt syntax, any Unicode) resolves or stops with a clear error, quickly; every size is a positive multiple of `multiple` and keeps what `rescale` promises; and no file name from a request reaches outside its folder. `test_robustness.py` damages things on purpose: a seed memory or model info file that is broken, wildcard files in other encodings or deleted while indexed, junk requests to every route (always a 4xx answer, never a server error), many threads at once, the same picks in every Python process, and the frontend's `__` autocomplete knowing the same letters as the server.
 
@@ -654,7 +622,7 @@ The `e2e` folder has end-to-end tests with [Playwright](https://playwright.dev):
 
 - **Workflows** (`api.spec.js`, no browser): workflows queued through ComfyUI's own queue, as the Run button does: every node is loaded, CLIP Dual Text Encode fills in wildcards, yaml keys, weights and variables; deck and combinations deal every option over runs; the same inputs come from ComfyUI's cache until a wildcard file changes; shuffle remembers between runs; the resolution nodes make latents of the right size; Random Image loads a folder; Variation Seed's outputs are accepted by KSampler; and the server routes of the Wildcard Browser, Model info and the model browsers.
 - **Robustness on the real server** (`robustness.spec.js`, no browser): junk HTTP requests to every DiceForge route (always a 4xx answer, never a server error) and names that try to reach outside DiceForge's folders (`../`, absolute paths, encoded slashes: nothing read, written or deleted outside); an error in a node stops only that prompt, with a clear message, and the next prompt runs; prompts with invalid inputs are refused by ComfyUI; the seed memory file damaged or replaced while ComfyUI runs, damaged wildcard (BOM, other encodings, broken yaml), and model info files; many prompts queued at once; every seed mode through the queue (the same seed from ComfyUI's cache with the same prompt, mutate changing one choice per new seed, combinations listing every prompt once); text in any script and emoji; a 50 000-line wildcard.
-- **Browser** (`ui-prompts.spec.js`, `ui-models.spec.js`, `ui-nodes.spec.js`, in both node designs, Nodes 2.0 and classic): every node can be added; the resolution preview; CLIP Dual Text Encode's prompt history, syntax highlighting, `__` and `<lora:` autocomplete, tag autocomplete, Tag Browser and prompt styles; the Wildcard Browser; Model info and **Use these settings**; every model browser (Civitai search and downloads, batch actions, favorites, moving files); KSampler presets; Variation Seed bypassed, passing the model on; Random Image's preview; Danbooru Tag Enhancer's row, window and menu; a workflow run from the page, and the nodes' last runs (prompt history, Danbooru post, Random Image's file) kept out of the workflow its images get; node heights (advanced inputs, workflows saved too tall, previews as tall as their content, a height the user dragged kept after a reload); and every node, new and from a workflow saved too tall, checked for empty areas and cut-off content. `ui-robustness.spec.js`, in both designs too: every DiceForge node keeps every value through saving and loading a workflow twice; damaged workflows (too few, too many or wrong values) open without breaking the page; copied nodes are independent; after a failed run the page keeps working; the Wildcard Browser marks an unreadable file; the autocomplete with the mouse, in the negative prompt and after another wildcard; random series of changes to both resolution nodes, after which the preview must show exactly the size the run makes; 64 nodes at once. Any error in the page fails the test.
+- **Browser** (`ui-prompts.spec.js`, `ui-models.spec.js`, `ui-nodes.spec.js`, in both node designs, Nodes 2.0 and classic): every node can be added; the resolution preview; CLIP Dual Text Encode's syntax highlighting, `__` and `<lora:` autocomplete, tag autocomplete and Tag Browser; the Wildcard Browser; Model info and **Use these settings**; every model browser (Civitai search and downloads, batch actions, favorites, moving files); the KSampler preset; Variation Seed bypassed, passing the model on; Random Image's preview; Danbooru Tag Enhancer's row, window and menu; a workflow run from the page, and the nodes' last runs (Danbooru post, Random Image's file) kept out of the workflow its images get; node heights (advanced inputs, workflows saved too tall, previews as tall as their content, a height the user dragged kept after a reload); and every node, new and from a workflow saved too tall, checked for empty areas and cut-off content. `ui-robustness.spec.js`, in both designs too: every DiceForge node keeps every value through saving and loading a workflow twice; damaged workflows (too few, too many or wrong values) open without breaking the page; copied nodes are independent; after a failed run the page keeps working; the Wildcard Browser marks an unreadable file; the autocomplete with the mouse, in the negative prompt and after another wildcard; random series of changes to both resolution nodes, after which the preview must show exactly the size the run makes; 64 nodes at once. Any error in the page fails the test.
 - **ComfyUI as DiceForge uses it** (`contract.spec.js`, in both designs): the ComfyUI internals the frontend relies on, each test naming one and the files that use it: the margin and sizing of DOM widgets in the classic canvas, the rows and body of a node in Nodes 2.0, the extension hooks (node menus, loading a workflow), the run events, the call that queues a run (`api.queuePrompt`), the settings. On the weekly run against ComfyUI master, a failure here says what an update changed.
 - **Old workflows** (`compat.spec.js`, in both designs): a workflow saved with each published release (`e2e/workflows/<version>.json`, every DiceForge node with every widget away from its default) opens with every node, every widget value under its name, and every input of the prompt it sends to the server. There is none before the first release: until then, changes that break old workflows are fine.
 

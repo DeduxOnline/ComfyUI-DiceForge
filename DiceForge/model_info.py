@@ -263,7 +263,7 @@ def model_list(kind):
             listings[folder] = set(os.listdir(folder))
         entries.append(browser_entry(kind, name, path, listings[folder]))
     return {"kind": kind, "files": entries}
-# The base model for the sampler presets and prompt styles: what Model info already knows about each file (nothing is hashed or asked here).
+# The base model for KSampler's Auto preset: what Model info already knows about each file (nothing is hashed or asked here).
 def cached_base(kind, name):
     path = model_path(kind, name) if kind in KINDS else None
     if not path:

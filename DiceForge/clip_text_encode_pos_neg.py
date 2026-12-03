@@ -582,9 +582,8 @@ class CLIPTextEncodePositiveNegative(io.ComfyNode):
                     advanced=True,
                 ),
             ],
-            has_intermediate_output=True, # The prompts of the run reach the prompt history also when the node comes from the cache.
             # Outputs for the node: the model with the prompts' LoRAs first, then positive and negative conditioning, then the prompts as encoded
-            # (with choices and wildcards filled in). Workflows saved with the model last are reordered when loaded (web/prompt_preview.js).
+            # (with choices and wildcards filled in).
             outputs=[
                 io.Model.Output(display_name="model", tooltip="The model with the prompts' <lora:name:weight> LoRAs: connect it to KSampler instead of the loader's model."),
                 io.Conditioning.Output(display_name="positive", tooltip="Conditioning from the positive prompt."),
@@ -614,18 +613,15 @@ class CLIPTextEncodePositiveNegative(io.ComfyNode):
         # Logging the prompts when choices or wildcards changed them, for debugging and verification purposes.
         if (positive_text, negative_text) != (positive, negative):
             logging.info(f"[DiceForge] CLIP Dual Text Encode | Seed: {seed} ({seed_mode}{note}) | Positive: {positive_text} | Negative: {negative_text}")
-        # The prompts as encoded, for the prompt history in the page (web/prompt_preview.js), with the seed and mode they came from.
         if loras:
             applied = ", ".join(f"{os.path.splitext(os.path.basename(name))[0]} {model_weight:g}" for name, model_weight, _ in loras)
-            note += f", LoRAs {applied}"
             for name, model_weight, clip_weight in loras:
                 model, lora_clip = cls.loader.load_lora(model, clip, name, model_weight if model is not None else 0, clip_weight if clip is not None else 0)
                 clip = lora_clip if clip is not None else None
             logging.info(f"[DiceForge] CLIP Dual Text Encode | LoRAs from the prompts: {applied}{'' if model is not None else ' (CLIP only: the model input is not connected)'}")
-        shown = {"dice_forge_prompts": [{"positive": positive_text, "negative": negative_text, "seed": seed, "seed_mode": seed_mode, "note": note.lstrip(", ")}]}
         if clip is None:
-            return io.NodeOutput(model, None, None, positive_text, negative_text, ui=shown) # No CLIP: only the text, for other text encoders.
-        return io.NodeOutput(model, cls.encode(clip, positive_text), cls.encode(clip, negative_text), positive_text, negative_text, ui=shown)
+            return io.NodeOutput(model, None, None, positive_text, negative_text) # No CLIP: only the text, for other text encoders.
+        return io.NodeOutput(model, cls.encode(clip, positive_text), cls.encode(clip, negative_text), positive_text, negative_text)
 # Wildcards to Text: one prompt with the same syntax, filled in by the seed modes, out as text (no CLIP): for any text encoder or text input.
 # <lora:...> tags stay in the text, for a node that reads them.
 class WildcardsToText(io.ComfyNode):

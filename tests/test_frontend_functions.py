@@ -49,20 +49,6 @@ def test_a_sampler_name_from_a_picture_becomes_comfyuis():
 
 
 @needs_node
-def test_a_style_is_split_around_the_prompt():
-    cases = {
-        "": {"before": "", "after": ""},
-        "   ": {"before": "", "after": ""},
-        "masterpiece, best quality": {"before": "", "after": "masterpiece, best quality"}, # No {prompt}: after it.
-        "photo of {prompt}, 35mm, ": {"before": "photo of", "after": "35mm"},
-        ", , {prompt}": {"before": "", "after": ""},
-        "{prompt} a {prompt} b": {"before": "", "after": "a   b"}, # Only the first {prompt} splits.
-    }
-    source = js_source("prompt_styles.js", "JOINING", "trimJoin", "stylePieces")
-    assert run(source, "stylePieces", [[style] for style in cases]) == list(cases.values())
-
-
-@needs_node
 def test_a_model_gets_the_preset_of_its_family():
     cases = {
         ("anima/anima-preview.safetensors", None): "Anima",
@@ -129,7 +115,7 @@ def test_the_workflow_a_run_sends_has_no_run_data():
     clean = {"nodes": [{"id": 1, "properties": {"dice_forge_note": "kept"}}, {"id": 2}],
              "definitions": {"subgraphs": [{"id": "a", "nodes": [{"id": 3, "properties": {"dice_forge_note": "kept"}}]}]}, "extra": {"ds": 1}}
     cases = [[workflow], [{"nodes": [{"id": 1}]}], [None]]
-    source = js_source("prompt_preview.js", "RUN_DATA", "withoutRunData")
+    source = js_source("run_data.js", "RUN_DATA", "withoutRunData")
     assert run(source, "withoutRunData", cases) == [clean, {"nodes": [{"id": 1}]}, None]
 
 @needs_node

@@ -1,5 +1,5 @@
 // End-to-end in the browser, the prompts: autocomplete, syntax highlighting, the Wildcard Browser, Wildcards to Text, the Syntax guide,
-// prompt styles, the tag autocomplete, the prompt preview and history, and Danbooru Tag Enhancer, in both node designs (Nodes 2.0 and
+// the tag autocomplete and Danbooru Tag Enhancer, in both node designs (Nodes 2.0 and
 // classic), against the real server. Each test builds its own graph.
 const fs = require("fs");
 const { test, expect, basePath, writeFile, openComfy, drawn, addNodes, connect, widgetValue, setWidget, menuItems, clickMenu, queueFromPage, nodeElement, answerQuestions } = require("./helpers");
@@ -156,8 +156,8 @@ for (const vue of [true, false]) {
       writeFile(`models/wildcards/edit_${vue ? "vue" : "classic"}.txt`, "one\ntwo\n");
       const [id] = await addNodes(page, [{ type: "DiceForgeCLIPDualTextEncode", pos: [300, 60], widgets: { positive: "1girl" } }]);
       // The prompt tools in three groups, by what you are doing; short names (the windows keep the long ones), no emoji.
-      expect(await menuItems(page, id, "DiceForge.Wildcards")).toEqual(["Write", "Syntax guide", "Selection → new wildcard…", "Prompt styles", "Browse", "Wildcards", "Tags", "LoRAs", "Prompt history", "Set up", "Tag lists"]);
-      for (const extension of ["DiceForge.TagBrowser", "DiceForge.PromptPreview", "DiceForge.PromptStyles", "DiceForge.TagAutocomplete", "DiceForge.ModelBrowser"]) {
+      expect(await menuItems(page, id, "DiceForge.Wildcards")).toEqual(["Write", "Syntax guide", "Selection → new wildcard…", "Browse", "Wildcards", "Tags", "LoRAs", "Set up", "Tag lists"]);
+      for (const extension of ["DiceForge.TagBrowser", "DiceForge.TagAutocomplete", "DiceForge.ModelBrowser"]) {
         expect(await page.evaluate(([id, name]) => (window.app.extensions.find((item) => item.name === name)?.getNodeMenuItems?.(window.app.graph.getNodeById(id)) ?? []).length,
           [id, extension])).toBe(0); // Only in the groups, not a second time.
       }
@@ -778,7 +778,6 @@ for (const vue of [true, false]) {
       const menu = await page.evaluate((id) => window.app.extensions.flatMap((extension) => extension.getNodeMenuItems?.(window.app.graph.getNodeById(id)) ?? [])
         .filter(Boolean).map((item) => item.content), id);
       expect(menu).toEqual(expect.arrayContaining(["Syntax guide", "Wildcards", "Tags"]));
-      expect(menu).not.toContain("Prompt styles"); // Styles have a negative part: CLIP Dual Text Encode only.
       await expect.poll(() => page.evaluate((id) => !!document.querySelector(".dfhl-input") && window.app.graph.getNodeById(id).widgets.some((widget) => widget.name === "text"), id)).toBe(true);
       await clickMenu(page, id, "DiceForge.Wildcards", "Syntax guide");
       await page.locator(".dfsg input").fill("lock");
@@ -846,48 +845,6 @@ for (const vue of [true, false]) {
       await guide.locator("h2").dblclick(); // Its default size.
       expect((await size())[0]).toBeGreaterThan(640);
       await page.keyboard.press("Escape");
-    });
-
-    test("Prompt styles: the family's quality tags in and out with a click, Auto from the connected model, your own saved and deleted", async ({ page, request }) => {
-      await lookUp(request, "checkpoints", "illustrious_base.safetensors");
-      const [checkpoint, encode] = await addNodes(page, [
-        { type: "CheckpointLoaderSimple", widgets: { ckpt_name: "illustrious_base.safetensors" } },
-        { type: "DiceForgeCLIPDualTextEncode", pos: [460, 40], widgets: { positive: "1girl, smile", negative: "" } },
-      ]);
-      const items = () => promptSubmenu(page, encode, "Prompt styles");
-      const click = (content) => clickPromptSubmenu(page, encode, "Prompt styles", content);
-      const prompts = () => Promise.all([widgetValue(page, encode, "positive"), widgetValue(page, encode, "negative")]);
-      await expect.poll(items).toContain("Illustrious quality");
-      expect(await items()).toContain("Auto (for the connected model)"); // Nothing connected: nothing to name.
-      await click("Illustrious quality");
-      expect(await prompts()).toEqual(["masterpiece, best quality, amazing quality, very aesthetic, absurdres, 1girl, smile",
-        "lowres, worst quality, bad quality, bad anatomy, bad hands, jpeg artifacts, signature, watermark, text"]);
-      expect(await items()).toContain("✓ Illustrious quality");
-      await click("Illustrious quality"); // Again: taken out.
-      expect(await prompts()).toEqual(["1girl, smile", ""]);
-      await click("Auto"); // Nothing on the model input yet.
-      expect(await prompts()).toEqual(["1girl, smile", ""]);
-      await connect(page, checkpoint, 0, encode, "model");
-      await expect.poll(items).toContain("Auto: Illustrious quality"); // What Auto picks for the connected model.
-      await click("Auto");
-      await expect.poll(prompts).toEqual(["masterpiece, best quality, amazing quality, very aesthetic, absurdres, 1girl, smile",
-        "lowres, worst quality, bad quality, bad anatomy, bad hands, jpeg artifacts, signature, watermark, text"]);
-      // Your own: the prompts as they are, saved under a name, then put into other prompts, then deleted.
-      await setWidget(page, encode, "positive", "{prompt}, film grain");
-      await setWidget(page, encode, "negative", "cartoon");
-      await answerQuestions(page, ({ prompt }) => (prompt ? `E2E film ${vue}` : true));
-      await click("Save the prompts as a style");
-      await expect.poll(items).toContain(`✓ E2E film ${vue}`); // Saved from these prompts: they have it.
-      await setWidget(page, encode, "positive", "a cat");
-      await setWidget(page, encode, "negative", "");
-      await expect.poll(items).toContain(`E2E film ${vue}`); // Other prompts: your style, not in them (no ✓).
-      expect(await items()).toContain("Yours"); // Your styles under their own heading.
-      await click(`E2E film ${vue}`);
-      expect(await prompts()).toEqual(["a cat, film grain", "cartoon"]);
-      await click("Delete one of yours"); // A small menu of your styles.
-      await page.locator(".df-menu button", { hasText: `Delete E2E film ${vue}` }).click();
-      await expect.poll(async () => (await items()).some((item) => item.includes(`E2E film ${vue}`))).toBe(false);
-      expect((await (await request.get("/diceforge/styles")).json()).user.map((style) => style.name)).not.toContain(`E2E film ${vue}`);
     });
 
     test("Tag autocomplete: the Danbooru list downloaded from the node's menu, then the most used tags while a word is typed", async ({ page }) => {
@@ -986,78 +943,9 @@ for (const vue of [true, false]) {
       const history = Object.values(await (await request.get("/history?max_items=1")).json())[0];
       const text = history.outputs[String(preview)].text[0];
       expect(text).toMatch(/^a (red|blue|green|white) car, [a-z ]+, [a-z ]+$/);
-      // No panel of the last run under the inputs: the prompts as encoded go to the prompt history, with the seed they came from.
-      expect(await page.evaluate((id) => window.app.graph.getNodeById(id).widgets.map((widget) => widget.name), encode)).not.toContain("prompt_preview");
-      const kept = () => page.evaluate((id) => window.app.graph.getNodeById(id).properties.dice_forge_history, encode);
-      expect((await kept())[0]).toMatchObject({ positive: text, seed: 3, seed_mode: "random" });
-      await page.evaluate((id) => window.app.graph.getNodeById(id).onExecuted({ dice_forge_prompts: [{ positive: "a car", negative: "", seed: 1,
-        seed_mode: "combinations", note: "combination 2 of 8" }] }), encode); // What the run notes (combination N of M, the LoRAs of tags) shows with its seed.
-      await clickMenu(page, encode, "DiceForge.Wildcards", "Prompt history");
-      await expect(page.locator(".dfph .entry .when").first()).toContainText("seed 1 (combinations, combination 2 of 8)");
-      await page.keyboard.press("Escape");
     });
 
-    test("the prompt history keeps the last runs with their images: put back a seed, use a text, pin, remove", async ({ page, request }) => {
-      const [encode, preview, image, show] = await addNodes(page, [
-        { type: "DiceForgeCLIPDualTextEncode", widgets: { positive: "a {red|blue|green|white|black|pink} car", seed: 1, control_after_generate: "increment" } },
-        { type: "PreviewAny", pos: [500, 40] },
-        { type: "EmptyImage", pos: [40, 520], widgets: { width: 32, height: 32 } },
-        { type: "PreviewImage", pos: [400, 520] },
-      ]);
-      await connect(page, encode, 3, preview, 0);
-      await connect(page, image, 0, show, 0); // An image made in the same runs: kept with each run's prompts.
-      for (let run = 0; run < 3; run++) {
-        await setWidget(page, image, "color", run * 1000); // Another image each run.
-        await queueFromPage(page, request); // Seeds 1, 2, 3.
-      }
-      const lastRun = () => page.evaluate((id) => window.app.graph.getNodeById(id).properties.dice_forge_history[0].positive, encode);
-      const texts = (await page.evaluate((id) => window.app.graph.getNodeById(id).properties.dice_forge_history.map((item) => item.positive), encode)).reverse();
-      await clickMenu(page, encode, "DiceForge.Wildcards", "Prompt history");
-      const dialog = page.locator(".dfph");
-      await expect(dialog.locator(".top .muted")).toHaveText("3 runs, newest first");
-      const entries = dialog.locator(".entry");
-      await expect(entries.locator(".when")).toHaveText([/seed 3 \(random\)$/, /seed 2 \(random\)$/, /seed 1 \(random\)$/]); // Newest first.
-      await expect(entries.locator(".text")).toHaveText([texts[2], texts[1], texts[0]]);
-      await expect(entries.first().locator(".shots img")).toHaveCount(1); // Each run's image.
-      await expect(entries.first().locator(".shots img")).toHaveJSProperty("naturalWidth", 32);
-      const files = await entries.locator(".shots img").evaluateAll((pictures) => pictures.map((picture) => new URL(picture.src).searchParams.get("filename")));
-      expect(new Set(files).size).toBe(3); // A different image for each run.
-      await setWidget(page, encode, "control_after_generate", "fixed");
-      await setWidget(page, encode, "seed", 3);
-      await queueFromPage(page, request); // The same as the newest: not added again, its image joins the entry.
-      await expect(entries).toHaveCount(3);
-      await expect(entries.first().locator(".shots img")).toHaveCount(1); // The same image again (same color): once.
-      await entries.nth(2).locator(".reseed").click(); // Seed 1 again: its prompts, seed and mode.
-      expect(await widgetValue(page, encode, "seed")).toBe(1);
-      expect(await widgetValue(page, encode, "control_after_generate")).toBe("fixed");
-      await queueFromPage(page, request);
-      await expect(entries.first().locator(".when")).toContainText("seed 1 (random)");
-      expect(await lastRun()).toBe(texts[0]); // The same prompts as that run.
-      await expect(entries).toHaveCount(4); // That run is the newest now.
-      await entries.filter({ hasText: "seed 2 (random)" }).locator(".use-text").click();
-      expect(await widgetValue(page, encode, "positive")).toBe(texts[1]); // Every choice made.
-      await entries.last().locator(".pin").click();
-      await expect(entries.last()).toHaveClass(/pinned/);
-      await entries.first().locator(".forget").click();
-      await expect(entries).toHaveCount(3);
-      await page.keyboard.press("Escape");
-      await expect(dialog).toHaveCount(0);
-      await page.evaluate(([id, filler]) => { // Many unpinned runs: only the last 20 stay, a pinned one stays too.
-        const node = window.app.graph.getNodeById(id);
-        const pinned = node.properties.dice_forge_history.filter((item) => item.pinned);
-        node.properties.dice_forge_history = [...filler, ...pinned];
-      }, [encode, Array.from({ length: 25 }, (_, index) => ({ positive: `old ${index}`, negative: "", seed: 100 + index, seed_mode: "random", time: index + 1 }))]);
-      await setWidget(page, encode, "positive", "a {big|small} boat");
-      await queueFromPage(page, request);
-      await clickMenu(page, encode, "DiceForge.Wildcards", "Prompt history");
-      await expect(dialog.locator(".top .muted")).toHaveText("21 runs, newest first");
-      await expect(dialog.locator(".pin.on")).toHaveCount(1);
-      await page.keyboard.press("Escape");
-      const workflow = await page.evaluate(() => window.app.graph.serialize()); // Kept with the workflow.
-      expect(workflow.nodes.find((node) => String(node.id) === String(encode)).properties.dice_forge_history).toHaveLength(21);
-    });
-
-    test("the images a run makes don't get the nodes' last runs: the workflow the run sends has no prompt history, Danbooru post or picked file, the graph keeps them", async ({ page }) => {
+    test("the images a run makes don't get the nodes' last runs: the workflow the run sends has no old prompt history, Danbooru post or picked file, the graph keeps them", async ({ page }) => {
       const ids = await addNodes(page, [
         { type: "DiceForgeCLIPDualTextEncode", widgets: { positive: "a car" } },
         { type: "DiceForgeDanbooruEnhancer", pos: [500, 40] },

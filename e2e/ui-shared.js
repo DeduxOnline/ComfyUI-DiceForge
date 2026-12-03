@@ -1,5 +1,5 @@
 // What the browser tests (ui-*.spec.js) share: the DiceForge node types, and ways to reach a prompt field, a model's info, the LoRA Browser's
-// cards and the Sampler presets submenu in either node design.
+// cards and the Tag lists submenu in either node design.
 
 const { expect } = require("@playwright/test");
 
@@ -19,12 +19,7 @@ async function promptField(page, id, name) {
 }
 const lookUp = (request, kind, file) => request.get(`/diceforge/model-info?kind=${kind}&file=${encodeURIComponent(file)}`);
 const cardTitles = (page) => page.$$eval(".dflb .card", (cards) => cards.map((card) => card.querySelector(".title").innerText + (card.querySelector(".base") ? ` [${card.querySelector(".base").innerText}]` : "")));
-// The entries of the Sampler presets submenu, and clicking one of them (as the right-click menu does).
-const submenu = (page, id) => page.evaluate((id) => window.app.extensions.find((item) => item.name === "DiceForge.SamplerPresets")
-  .getNodeMenuItems(window.app.graph.getNodeById(id))[0].submenu.options.filter(Boolean).map((item) => item.content), id);
-const clickSubmenu = (page, id, content) => page.evaluate(([id, content]) => window.app.extensions.find((item) => item.name === "DiceForge.SamplerPresets")
-  .getNodeMenuItems(window.app.graph.getNodeById(id))[0].submenu.options.find((item) => item?.callback && item.content.includes(content)).callback(), [id, content]);
-// The entries of a submenu of the prompt nodes' menu (Prompt styles, Tag lists), and clicking one of them.
+// The entries of a submenu of the prompt nodes' menu (Tag lists), and clicking one of them.
 const promptSubmenu = (page, id, name) => page.evaluate(([id, name]) => window.app.extensions.find((item) => item.name === "DiceForge.Wildcards")
   .getNodeMenuItems(window.app.graph.getNodeById(id)).find((item) => item?.content === name).submenu.options.filter(Boolean).map((item) => item.content), [id, name]);
 const clickPromptSubmenu = (page, id, name, content) => page.evaluate(([id, name, content]) => window.app.extensions.find((item) => item.name === "DiceForge.Wildcards")
@@ -40,4 +35,4 @@ async function wildcardMode(dialog, mode) {
   await expect(button).toHaveText(mode === "cards" ? "📄 Lines" : "🃏 Cards");
 }
 
-module.exports = { ALL_NODES, promptField, lookUp, cardTitles, submenu, clickSubmenu, promptSubmenu, clickPromptSubmenu, wildcardMode };
+module.exports = { ALL_NODES, promptField, lookUp, cardTitles, promptSubmenu, clickPromptSubmenu, wildcardMode };

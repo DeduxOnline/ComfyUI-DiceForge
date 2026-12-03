@@ -187,15 +187,6 @@ def test_the_cache_is_only_skipped_when_wildcard_files_change():
     assert Node.fingerprint_inputs(seed_mode="shuffle") == Node.fingerprint_inputs(seed_mode="random") # Same seed, same prompts: the cache is right.
 
 
-def test_the_node_sends_its_prompts_to_the_page_preview(wildcards):
-    from DiceForge.clip_text_encode_pos_neg import CLIPTextEncodePositiveNegative
-    wildcards("color.txt", "red\n")
-    output = CLIPTextEncodePositiveNegative.execute("a __color__ car", "{lowres|lowres}", seed=7, seed_mode="deck")
-    assert output.ui == {"dice_forge_prompts": [{"positive": "a red car", "negative": "lowres", "seed": 7, "seed_mode": "deck", "note": ""}]}
-    combinations = CLIPTextEncodePositiveNegative.execute("{a|b}", "", seed=1, seed_mode="combinations").ui["dice_forge_prompts"][0]
-    assert combinations["positive"] == "b" and combinations["note"] == "combination 2 of 2"
-
-
 @pytest.fixture
 def lora_calls(monkeypatch):
     """A stand-in for the core LoRA loader: each call is recorded as (file, strength model, strength clip)."""

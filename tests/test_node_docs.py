@@ -39,8 +39,8 @@ def one_line(text):
 
 # What a node has besides its inputs: buttons, panels and menu tools of its frontend, and the warnings a short page must not lose.
 NOTES = {
-    "DiceForgeCLIPDualTextEncode": "Its right-click menu has the prompt tools in three groups. *Write:* **Syntax guide**, **Selection → new wildcard…**, "
-        "**Prompt styles**. *Browse:* **Wildcards**, **Tags**, **LoRAs** (to insert trigger words), **Prompt history**. *Set up:* **Tag lists** "
+    "DiceForgeCLIPDualTextEncode": "Its right-click menu has the prompt tools in three groups. *Write:* **Syntax guide**, **Selection → new wildcard…**. "
+        " *Browse:* **Wildcards**, **Tags**, **LoRAs** (to insert trigger words). *Set up:* **Tag lists** "
         "(download the autocomplete's tag lists).",
     "DiceForgeDanbooruEnhancer": "For now the node is not in the node library: it is deprecated, so the library and search hide it, and "
         "a workflow that has one keeps working.\n\nUnder its inputs, one row about the last run (*Last run: 2 posts, +7 tags*). Click it, or **Danbooru posts of the "

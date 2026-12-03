@@ -1,8 +1,8 @@
 import { api } from "../../scripts/api.js";
 import { MODEL_FILE } from "./model_info.js";
 
-// The model a node gets and its base model, for the sampler presets' Auto (sampler_presets.js) and the prompt styles (prompt_styles.js): the model is
-// traced back through the nodes in between to the loader, like Load Checkpoint or Load Diffusion Model; the base is Civitai's, from Model info.
+// The model a node gets and its base model, for the sampler preset's Auto (sampler_presets.js): the model is traced back through the nodes in
+// between to the loader, like Load Checkpoint or Load Diffusion Model; the base is Civitai's, from Model info.
 const MODEL_WIDGETS = [[/ckpt|checkpoint/i, "checkpoints"], [/unet|diffusion/i, "diffusion_models"]];
 function modelSource(node) {
   const seen = new Set();

@@ -10,8 +10,7 @@ from .variation_seed import VariationSeed
 from . import model_info # Server routes of the Model info dialog (web/model_info.js).
 from . import wildcards_api # Server routes of the Wildcard Browser and the __ autocomplete (web/wildcards.js).
 from . import tag_autocomplete # Server routes of the Danbooru / e621 tag autocomplete (web/tag_autocomplete.js).
-from . import prompt_styles # Server routes of the prompt styles in CLIP Dual Text Encode's menu (web/prompt_styles.js).
-from . import sampler_presets # Server routes of the KSampler presets in the node menu (web/sampler_presets.js).
+from . import sampler_presets # The settings KSampler's Auto preset sets (web/sampler_presets.js).
 from . import model_manager # Server routes that manage LoRA files: Civitai search and download, rename and delete (web/civitai.js, web/model_browser.js).
 __version__ = "1.0.0" # As in pyproject.toml and CHANGELOG.md (tests/test_release.py).
 WEB_DIRECTORY = "./web" # Frontend extension: the nodes' previews and panels, the prompt tools, the model browsers and the right-click menus.
